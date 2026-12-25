@@ -1,7 +1,8 @@
 // 手元の画面。質問の聞き方、回答の選択、カンペを出し、お客さん画面の表示を進める。
 import { DATABASE_URL } from './config.js';
+import { signIcon } from './icons.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
-import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { THEMES, askText, chooseAsks, findAdvice, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
@@ -9,7 +10,7 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { screen: 'title', themeId: null, step: 0, answers: {}, reading: null };
+const EMPTY = { screen: 'title', themeId: null, step: 0, answers: {}, asks: [], reading: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
 let state = { ...EMPTY, ...JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}') };
 let code = localStorage.getItem('uranai.seerCode');
@@ -23,13 +24,17 @@ let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端�
 
 /** お客さん画面に出すものだけを送る。カンペと回答はここに加えない（回答は波の大きさだけに変える） */
 function send() {
-  const phase = ['analyzing', 'result'].includes(state.screen) ? state.screen : 'idle';
+  const phase = { analyzing: 'analyzing', result: 'result', advice: 'result' }[state.screen] ?? 'idle';
   const show = { id: crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
   if (phase !== 'idle') show.color = theme.meta.waveColor;
   const wave = phase === 'idle' ? lastWave(theme, state) : null;
   if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
-  if (phase === 'result') {
+  const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
+  if (advice) {
+    // 診断と同じ形で送る。お客さん画面は、しるしの名前で見分けて絵を添える
+    Object.assign(show, { diagnosis: advice.name, action: advice.text });
+  } else if (phase === 'result') {
     const { diagnosis, action, waveLevel } = findResult(theme, state.reading).screen;
     Object.assign(show, { diagnosis, action, waveLevel });
   }
@@ -60,7 +65,7 @@ function drawStatus() {
   let text = 'お客さん画面に送っています';
   let level = 'wait';
   if (alive && seen.ack === sent.id) {
-    text = { title: 'お客さん画面：待機中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中' }[state.screen];
+    text = { title: 'お客さん画面：待機中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中', advice: 'お客さん画面：アドバイス中' }[state.screen];
     level = 'good';
   } else if (now - sent.at > LATE_MS) {
     text = seen.at ? 'お客さん画面に届いていません' : 'お客さん画面が見つかりません';
@@ -110,6 +115,11 @@ function reveal() {
   send();
 }
 
+function advise() {
+  go({ screen: 'advice' });
+  send();
+}
+
 function reset() {
   go(EMPTY);
   send();
@@ -141,7 +151,7 @@ function render() {
   const theme = themeData[state.themeId];
   // 進行中のテーマをまだ読み込めていない間は、テーマ選択を出して待つ
   const screen = !code ? 'pair' : state.screen !== 'title' && !theme ? 'title' : state.screen;
-  const views = { pair: viewPair, title: viewTitle, question: viewQuestion, analyzing: viewReading, result: viewReading };
+  const views = { pair: viewPair, title: viewTitle, question: viewQuestion, analyzing: viewReading, result: viewReading, advice: viewAdvice };
   $('app').replaceChildren(...views[screen](theme).filter(Boolean));
   $('bar').replaceChildren(...(code ? [
     el('span', { id: 'status', role: 'status' }),
@@ -149,7 +159,9 @@ function render() {
   ] : []));
   $('controls').replaceChildren(...(
     screen === 'analyzing' ? [button('お客さん画面に答えを出す', reveal, 'primary')]
-      : screen === 'result' ? [button('次のお客さんへ', reset, 'primary')] : []));
+      : screen === 'result' && findAdvice(theme, state.answers, state.reading)
+        ? [button('最後のアドバイスを出す', advise, 'primary')]
+      : ['result', 'advice'].includes(screen) ? [button('次のお客さんへ', reset, 'primary')] : []));
   drawStatus();
 
   const view = `${screen}/${state.themeId}/${state.step}`;
@@ -190,7 +202,7 @@ function viewTitle() {
     heading('何を視ますか？'),
     el('div', { className: 'themes' }, THEMES.map((t) => {
       const ready = Boolean(themeData[t.id]);
-      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id }), 'theme', !ready);
+      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id, asks: chooseAsks(themeData[t.id]) }), 'theme', !ready);
       node.style.setProperty('--wave', themeData[t.id]?.meta?.waveColor ?? t.color);
       node.append(el('strong', {}, t.label), el('span', {}, ready ? t.hint : loadErrors[t.id] ? '読み込めませんでした' : '準備しています'));
       return node;
@@ -217,7 +229,7 @@ function viewQuestion(theme) {
       el('h2', {}, '質問の前に'), el('p', { className: 'say' }, theme.talk.lead)) : null,
     el('section', { className: 'script' },
       el('h2', {}, '聞き方'),
-      heading(q.script?.ask ?? q.prompt),
+      heading(askText(q, state.asks[state.step])),
       q.script?.hint ? el('p', {}, q.script.hint) : null),
     el('div', { className: 'options' }, q.options.map((o) => {
       const node = button(o.label, () => answer(q.slot, o.value));
@@ -232,6 +244,22 @@ function viewAnswers(theme, mismatched = []) {
   return el('ul', { className: 'answers' }, theme.questions.map((q) => el('li', {},
     q.options.find((o) => o.value === state.answers[q.slot])?.label ?? '未回答',
     mismatched.includes(q.slot) ? el('em', {}, 'この回答は診断文とずれています') : null)));
+}
+
+function viewAdvice(theme) {
+  const advice = findAdvice(theme, state.answers, state.reading);
+  if (!advice) return viewReading(theme);
+  return [
+    el('p', { className: 'label' }, '最後のアドバイス'),
+    signIcon(advice.name),
+    heading(`${advice.name}のしるし`),
+    el('section', { className: 'script' },
+      el('h2', {}, '読み上げる文'),
+      advice.text.split('\n').map((line) => el('p', { className: 'say' }, line)),
+      el('h2', {}, '添えるひと言'), el('p', {}, advice.tell),
+      el('h2', {}, '締めのあいさつ'),
+      el('p', { className: 'say' }, 'これは今日のあなたへのヒントです。ぴんと来たところだけ、持ち帰ってくださいね。')),
+  ];
 }
 
 function viewReading(theme) {

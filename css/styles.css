@@ -182,3 +182,23 @@ details.script[open] { padding-bottom: 18px; }
 .script details .say + .say { margin-top: 10px; color: #c4b5fd; }
 .script ul:not(.answers) { margin: 0; padding-left: 1.3em; }
 .script ul:not(.answers) li + li { margin-top: 8px; }
+
+/* ---- 最後のアドバイス。しるしの絵を主役にする ---- */
+.sign { display: block; width: 132px; height: 132px; margin-inline: auto; fill: none; stroke: var(--cyan); stroke-linecap: round; stroke-linejoin: round; }
+.advice { font-size: clamp(18px, 3vw, 30px); line-height: 1.7; word-break: auto-phrase; text-wrap: balance; }
+[data-screen="advice"] h1 { text-align: center; font-size: clamp(32px, 7vw, 60px); }
+[data-screen="advice"] .sign, [data-screen="advice"] h1, .advice { animation: appear .9s ease-out both; }
+[data-screen="advice"] h1 { animation-delay: .5s; }
+.advice { animation-delay: 1.2s; }
+.advice + .advice { animation-delay: 2.2s; }
+.advice + .advice + .advice { animation-delay: 3.2s; }
+.customer[data-screen="advice"] #wave { height: 100vh; opacity: .22; }
+.customer[data-screen="advice"] main { position: relative; min-height: 100vh; padding: 3vh 28px; justify-content: center; gap: 2vh; }
+.customer .sign { width: min(34vh, 60vw); height: min(34vh, 60vw); }
+@media (max-height: 480px) {
+  .customer[data-screen="advice"] main { gap: 4px; padding-block: 6px; }
+  .customer .sign { width: 84px; height: 84px; }
+  .customer[data-screen="advice"] h1 { font-size: 28px; }
+  .customer .advice { font-size: 16px; line-height: 1.5; }
+}
+#bar button { flex: none; white-space: nowrap; }

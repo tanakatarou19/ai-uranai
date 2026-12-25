@@ -1,3 +1,4 @@
+import { chooseAdvice, pickFresh, readAdvice } from './advice.js';
 import { matchResult } from './matcher.js';
 
 export const THEMES = [
@@ -8,6 +9,7 @@ export const THEMES = [
 ];
 export const themeData = {}; // { [themeId]: JSONの中身 }
 export const opening = { steps: [] }; // 最初の声かけのカンペ
+export const signs = []; // 最後のアドバイスに使う「しるし」
 export const loadErrors = {}; // { [themeId]: 失敗の理由 }
 
 function checkTheme(data) {
@@ -21,7 +23,7 @@ function checkTheme(data) {
 
 /** 4テーマを起動時にまとめて読む。読み終えれば、途中で電波が切れても進行できる */
 export async function loadThemes() {
-  await Promise.all([loadOpening(), ...THEMES.filter((t) => !themeData[t.id]).map(async ({ id }) => {
+  await Promise.all([loadOpening(), loadSigns(), ...THEMES.filter((t) => !themeData[t.id]).map(async ({ id }) => {
     try {
       const response = await fetch(`./data/${id}.json`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -45,6 +47,23 @@ async function loadOpening() {
   } catch { /* カンペを出さないだけにする */ }
 }
 
+// しるしを読めないときは、最後のアドバイスを省いて診断だけで終える
+async function loadSigns() {
+  if (signs.length) return;
+  try {
+    const data = await (await fetch('./data/signs.json')).json();
+    if (Array.isArray(data.signs) && !signs.length) signs.push(...data.signs);
+  } catch { /* 上の理由で、止めない */ }
+}
+
+/** 質問ごとに、今回使う聞き方の番号を選ぶ */
+export const chooseAsks = (theme) => theme.questions.map((q) =>
+  pickFresh(`ask/${theme.meta.theme}/${q.slot}`, 1 + (q.script?.askAlt?.length ?? 0)));
+
+/** 聞き方の文。0番は ask、1番以降は askAlt */
+export const askText = (q, index = 0) =>
+  (index ? q.script?.askAlt?.[index - 1] : null) ?? q.script?.ask ?? q.prompt;
+
 /**
  * 回答から診断を決める。
  *
@@ -55,7 +74,13 @@ async function loadOpening() {
  */
 export async function getReading(theme, answers) {
   const { result, type, mismatched } = matchResult(theme, answers);
-  return { resultId: result.id, type, mismatched };
+  return {
+    resultId: result.id,
+    type,
+    mismatched,
+    alt: result.screenAlt ? pickFresh(`result/${theme.meta.theme}/${result.id}`, 2) : 0,
+    advice: chooseAdvice(theme, answers, signs),
+  };
 }
 
 /** 直前の回答に決めてある波の大きさ。まだ答えていなければ null */
@@ -65,5 +90,10 @@ export function lastWave(theme, { step, answers }) {
 }
 
 export function findResult(theme, reading) {
-  return theme.results.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
+  const result = theme.results.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
+  // 診断名とアクションには2つの言い方がある。波の大きさとカンペは共通
+  return reading.alt && result.screenAlt
+    ? { ...result, screen: { ...result.screen, ...result.screenAlt } } : result;
 }
+
+export const findAdvice = (theme, answers, reading) => readAdvice(theme, answers, reading?.advice, signs);
