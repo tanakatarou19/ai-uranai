@@ -1,0 +1,540 @@
+{
+  "meta": {
+    "version": "0.1.0",
+    "theme": "money",
+    "title": "AI金運スキャン",
+    "waveColor": "#818cf8"
+  },
+  "questions": [
+    {
+      "id": "q1_habit",
+      "slot": "habit",
+      "prompt": "お金が入ったとき、近いのは？",
+      "options": [
+        {
+          "value": "defend",
+          "label": "減らないように取っておく"
+        },
+        {
+          "value": "invest",
+          "label": "学びや経験に使う"
+        },
+        {
+          "value": "spend",
+          "label": "気分転換や楽しみに使う"
+        }
+      ]
+    },
+    {
+      "id": "q2_satisfaction",
+      "slot": "satisfaction",
+      "prompt": "使ったあとの満足感は？",
+      "options": [
+        {
+          "value": "high",
+          "label": "高いことが多い"
+        },
+        {
+          "value": "wavy",
+          "label": "波がある"
+        },
+        {
+          "value": "low",
+          "label": "あまり残らない"
+        }
+      ]
+    },
+    {
+      "id": "q3_rule",
+      "slot": "rule",
+      "prompt": "続けられそうなルールは？",
+      "options": [
+        {
+          "value": "wait",
+          "label": "買う前にひと晩おく"
+        },
+        {
+          "value": "cap",
+          "label": "使う上限を決める"
+        },
+        {
+          "value": "fixed",
+          "label": "毎月の固定費を見直す"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "defend_high_wait",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "high",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "堅実な目利き",
+        "action": "欲しい物のメモを、月に一度だけ見返す",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "よく考えて選び、満足もできています。すでに合う方法を持っているので、変えるより続けることを後押しします。",
+        "check": "最近、待ってよかった買い物は何ですか？"
+      }
+    },
+    {
+      "id": "defend_high_cap",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "high",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "安定した守りの型",
+        "action": "使ってよい楽しみの枠を、先に少し取る",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "守る力は十分です。上限を我慢の線ではなく、安心して使える枠として伝えると喜ばれます。",
+        "check": "気兼ねなく使えるなら、何に使いたいですか？"
+      }
+    },
+    {
+      "id": "defend_high_fixed",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "high",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "整った家計の土台",
+        "action": "使っていない定期契約を、ひとつ探す",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "土台が整っているので、点検は小さくて十分です。節約よりも、手間を減らす話が合います。",
+        "check": "契約したまま忘れていそうなものはありますか？"
+      }
+    },
+    {
+      "id": "defend_wavy_wait",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "wavy",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "慎重さのゆらぎ",
+        "action": "ひと晩おくとき、欲しい理由を1行書く",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "我慢したあとの反動で、満足に波が出ることがあります。待つ間に理由を書くと、納得して決めやすくなります。",
+        "check": "我慢したあとに、別の物を買ったことはありますか？"
+      }
+    },
+    {
+      "id": "defend_wavy_cap",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "wavy",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "我慢と反動の往復",
+        "action": "月の上限を、我慢できる額より少し緩める",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "締めすぎる月と緩む月が交互に来ています。厳しい決まりより、守れる決まりのほうが続くと伝えます。",
+        "check": "気持ちが緩むのは、月のいつごろですか？"
+      }
+    },
+    {
+      "id": "defend_wavy_fixed",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "wavy",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "見えない出費のもやもや",
+        "action": "毎月引かれるものを、紙に全部書き出す",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "守っているのに減っていく感覚があります。毎月の支払いが見えると、不安の正体がはっきりします。",
+        "check": "毎月の固定費の合計を、すぐ言えますか？"
+      }
+    },
+    {
+      "id": "defend_low_wait",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "low",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "後悔よけの買い控え",
+        "action": "ひと晩おいて欲しければ、気持ちよく買う",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "失敗を避けることが先に立ち、買っても喜びが残りにくい形です。待つことを、買う許可に変える話が合います。",
+        "check": "買ってよかったと、素直に思えた物は何ですか？"
+      }
+    },
+    {
+      "id": "defend_low_cap",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "low",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "守りすぎの息苦しさ",
+        "action": "毎月、自分のための小さな枠をひとつ作る",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "取っておくほど、使うときに罪悪感が出ています。使う枠を先に決めると、気持ちが軽くなりやすいです。",
+        "check": "自分のために最後にお金を使ったのは、いつですか？"
+      }
+    },
+    {
+      "id": "defend_low_fixed",
+      "match": {
+        "habit": "defend",
+        "satisfaction": "low",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "惰性の支払い疲れ",
+        "action": "満足していない定期契約を、ひとつ見直す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "普段は控えているのに、満足のない支払いが続いています。新しく我慢するより、惰性を減らす話が届きます。",
+        "check": "いま解約しても困らないものは、どれですか？"
+      }
+    },
+    {
+      "id": "invest_high_wait",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "high",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "実りある経験選び",
+        "action": "申し込む前に、始める日を決めてみる",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "経験に使って満足できています。ひと晩おく間に使う日まで決めると、買って終わりになりにくいです。",
+        "check": "これまででいちばん役に立った経験は何ですか？"
+      }
+    },
+    {
+      "id": "invest_high_cap",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "high",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "学び上手の配分",
+        "action": "学びの予算を、季節ごとにひとつ決める",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "使い道に納得感があります。広げすぎないための上限を、集中するための枠として伝えます。",
+        "check": "次の3か月で学ぶなら、何をひとつ選びますか？"
+      }
+    },
+    {
+      "id": "invest_high_fixed",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "high",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "育てる使い方の土台",
+        "action": "続けている学びを残し、使わないものを外す",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "使い方の軸ができています。定期的な支払いの中で、いま役立つものだけを残す話が合います。",
+        "check": "いちばん使っている定期契約は何ですか？"
+      }
+    },
+    {
+      "id": "invest_wavy_wait",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "wavy",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "意欲先行の申し込み",
+        "action": "申し込む前に、使う時間を予定に入れる",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "始める瞬間の高揚と、続けるときの重さに差があります。時間が取れるかを先に確かめる話が役に立ちます。",
+        "check": "申し込んだまま、止まっているものはありますか？"
+      }
+    },
+    {
+      "id": "invest_wavy_cap",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "wavy",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "広がる興味の分散",
+        "action": "同時に続ける学びを、ふたつまでにする",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "興味が広く、当たり外れも大きくなっています。金額だけでなく、数に上限をつける提案が合います。",
+        "check": "いま同時に続けていることは、いくつありますか？"
+      }
+    },
+    {
+      "id": "invest_wavy_fixed",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "wavy",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "積み重なる月額",
+        "action": "月額の学びは、使った回数を月末に数える",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "将来のためという理由で、支払いが増えやすい形です。責めずに、使った回数で見直す話にします。",
+        "check": "先月、一度も使わなかったものはありますか？"
+      }
+    },
+    {
+      "id": "invest_low_wait",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "low",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "焦りからの自分磨き",
+        "action": "買う前に「何ができるようになりたいか」を書く",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "足りない気持ちを埋めるために、学びを選んでいる可能性があります。ひと晩おくと、焦りか興味かを見分けやすくなります。",
+        "check": "それは、したいことですか？しなければと思うことですか？"
+      }
+    },
+    {
+      "id": "invest_low_cap",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "low",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "成果待ちの積み上げ",
+        "action": "新しく始める前に、いまの学びをひとつ終える",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "使っているのに手応えがなく、次を探しています。上限を決めて、ひとつを最後までやる話が合います。",
+        "check": "最後までやり切ったと思えるものは何ですか？"
+      }
+    },
+    {
+      "id": "invest_low_fixed",
+      "match": {
+        "habit": "invest",
+        "satisfaction": "low",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "将来のためという重荷",
+        "action": "成果を感じない月額を、一度止めてみる",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "やめると損をする気がして、続けている支払いがあります。止めても、また始められると伝えると楽になります。",
+        "check": "やめられない理由は、必要だからですか？"
+      }
+    },
+    {
+      "id": "spend_high_wait",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "high",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "楽しみ上手",
+        "action": "大きめの買い物だけ、ひと晩おく",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "楽しむために使う力があります。すべてを待つ必要はなく、待つ対象を絞ると魅力を消さずにすみます。",
+        "check": "待たずに買っても後悔しないのは、いくらくらいまでですか？"
+      }
+    },
+    {
+      "id": "spend_high_cap",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "high",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "気持ちよい使い手",
+        "action": "楽しみの予算を先に決め、残さず使う",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "満足が高いので、減らす話より安心して使う話が合います。上限があるほうが、心から楽しめる人です。",
+        "check": "今月いちばん楽しみな使い道は何ですか？"
+      }
+    },
+    {
+      "id": "spend_high_fixed",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "high",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "楽しさ優先の配分",
+        "action": "固定費をひとつ減らし、楽しみに回す",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "使う喜びをよく知っています。我慢ではなく、楽しみを増やすための見直しとして伝えます。",
+        "check": "減ったぶんを、何に使えたらうれしいですか？"
+      }
+    },
+    {
+      "id": "spend_wavy_wait",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "wavy",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "気分まかせの当たり外れ",
+        "action": "疲れた日の買い物は、翌朝まで保留する",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "気分によって満足が変わっています。物ではなく、買うときの状態に目を向ける話が役に立ちます。",
+        "check": "後悔した買い物は、どんな日にしましたか？"
+      }
+    },
+    {
+      "id": "spend_wavy_cap",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "wavy",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "ごほうびの増えすぎ",
+        "action": "週のごほうびを、いちばん欲しいひとつにする",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "小さなごほうびが重なり、特別感が薄れています。減らすのではなく、選んで濃くする話が合います。",
+        "check": "今週のごほうびで、覚えているものは何ですか？"
+      }
+    },
+    {
+      "id": "spend_wavy_fixed",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "wavy",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "うっかり継続の積み重ね",
+        "action": "楽しむための契約を、好きな順に並べる",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "楽しくて始めた契約が、惰性に変わっています。順番をつけると、下のほうから自然に手放せます。",
+        "check": "好きな順に並べたら、最後に来るのはどれですか？"
+      }
+    },
+    {
+      "id": "spend_low_wait",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "low",
+        "rule": "wait"
+      },
+      "screen": {
+        "diagnosis": "ストレスの出口買い",
+        "action": "買いたくなったら、まず10分歩いてみる",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "買い物が気晴らしの役目を引き受けています。責めずに、ほかの出口をひとつ増やす話にします。",
+        "check": "買い物の前に、どんな気持ちになることが多いですか？"
+      }
+    },
+    {
+      "id": "spend_low_cap",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "low",
+        "rule": "cap"
+      },
+      "screen": {
+        "diagnosis": "満たされない買い足し",
+        "action": "1週間の上限を決め、買ったものを書いておく",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "使っても満足が残らず、次を探しやすい形です。短い期間の上限なら、気負わずに始められます。",
+        "check": "本当に欲しかったものは、別にありそうですか？"
+      }
+    },
+    {
+      "id": "spend_low_fixed",
+      "match": {
+        "habit": "spend",
+        "satisfaction": "low",
+        "rule": "fixed"
+      },
+      "screen": {
+        "diagnosis": "気づかぬ流れ出し",
+        "action": "使っていない定期契約を、今週ひとつ止める",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "楽しみのはずの支払いが、満足につながっていません。大きな節約より、ひとつ止める経験が合います。",
+        "check": "払っていることを忘れていたものはありますか？"
+      }
+    }
+  ],
+  "fallbackResult": {
+    "id": "default_scan",
+    "screen": {
+      "diagnosis": "使い方の癖を点検中",
+      "action": "次の買い物の前に、欲しい理由をひとつ言葉にする",
+      "waveLevel": "mid"
+    },
+    "script": {
+      "summary": "使う、使わないの前に、何のためかがぼんやりしています。金額の話より、気持ちの話から入ります。",
+      "check": "最近、お金を使っていちばんうれしかったのは何ですか？"
+    }
+  }
+}

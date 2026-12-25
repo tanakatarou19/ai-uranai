@@ -1,0 +1,277 @@
+{
+  "meta": {
+    "version": "0.1.0",
+    "theme": "love",
+    "title": "AI恋愛スキャン",
+    "waveColor": "#c084fc"
+  },
+  "questions": [
+    {
+      "id": "q1_distance",
+      "slot": "distance",
+      "prompt": "気になる相手とは、どうしたいですか？",
+      "options": [
+        {
+          "value": "closer",
+          "label": "もっと近づきたい"
+        },
+        {
+          "value": "keep",
+          "label": "いまの距離を保ちたい"
+        }
+      ]
+    },
+    {
+      "id": "q2_pace",
+      "slot": "pace",
+      "prompt": "気持ちの伝え方は、どちらに近いですか？",
+      "options": [
+        {
+          "value": "tactics",
+          "label": "様子を見ながら、少しずつ"
+        },
+        {
+          "value": "direct",
+          "label": "思ったことを率直に"
+        }
+      ]
+    },
+    {
+      "id": "q3_need",
+      "slot": "need",
+      "prompt": "恋愛に、いちばん求めるのは？",
+      "options": [
+        {
+          "value": "safety",
+          "label": "安心できること"
+        },
+        {
+          "value": "thrill",
+          "label": "刺激があること"
+        },
+        {
+          "value": "equal",
+          "label": "対等でいられること"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "closer_tactics_safety",
+      "match": {
+        "distance": "closer",
+        "pace": "tactics",
+        "need": "safety"
+      },
+      "screen": {
+        "diagnosis": "確かめたい気持ちの迷路",
+        "action": "遠回しに試す代わりに、質問をひとつだけする",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "近づきたいのに不安があり、相手の反応を試す形になりがちです。相手を試すほど、知りたい答えから遠ざかると伝えます。",
+        "check": "返事を待つ間、いちばん不安になるのは何ですか？"
+      }
+    },
+    {
+      "id": "closer_tactics_thrill",
+      "match": {
+        "distance": "closer",
+        "pace": "tactics",
+        "need": "thrill"
+      },
+      "screen": {
+        "diagnosis": "かけひきの加速中",
+        "action": "返信の間合いより、次に会う理由をひとつ作る",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "反応を読む時間そのものを楽しんでいます。やり取りが目的になっていないか、軽く確かめるとよい形です。",
+        "check": "その人と、会って何をしたいですか？"
+      }
+    },
+    {
+      "id": "closer_tactics_equal",
+      "match": {
+        "distance": "closer",
+        "pace": "tactics",
+        "need": "equal"
+      },
+      "screen": {
+        "diagnosis": "五分五分の読み合い",
+        "action": "相手の出方を待たず、小さな提案をひとつする",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "自分だけが好きに見えるのを避けようとしています。先に動くことは負けではない、という話が届きやすいです。",
+        "check": "先に連絡すると、損した気持ちになりますか？"
+      }
+    },
+    {
+      "id": "closer_direct_safety",
+      "match": {
+        "distance": "closer",
+        "pace": "direct",
+        "need": "safety"
+      },
+      "screen": {
+        "diagnosis": "まっすぐな安心探し",
+        "action": "気持ちと一緒に、返事は急がないことも伝える",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "気持ちを伝える力はありますが、すぐに答えがないと揺れます。相手が考える時間を安心に変えるのが鍵です。",
+        "check": "どんなひと言があれば、安心して待てますか？"
+      }
+    },
+    {
+      "id": "closer_direct_thrill",
+      "match": {
+        "distance": "closer",
+        "pace": "direct",
+        "need": "thrill"
+      },
+      "screen": {
+        "diagnosis": "全力前進の熱量過多",
+        "action": "伝えたいことを、今日はひとつに絞る",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "勢いが魅力ですが、相手が受け止める速さを超えやすい形です。熱を下げるのではなく、小分けにする話が合います。",
+        "check": "相手の返事が追いついていないと感じたことはありますか？"
+      }
+    },
+    {
+      "id": "closer_direct_equal",
+      "match": {
+        "distance": "closer",
+        "pace": "direct",
+        "need": "equal"
+      },
+      "screen": {
+        "diagnosis": "対等な一歩前",
+        "action": "自分の希望を言ったら、相手の希望も聞く",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "率直さと公平さがそろっています。正しさを伝える口調になると距離が出るので、質問を添えると近づきやすくなります。",
+        "check": "相手の希望で、まだ聞いていないことはありますか？"
+      }
+    },
+    {
+      "id": "keep_tactics_safety",
+      "match": {
+        "distance": "keep",
+        "pace": "tactics",
+        "need": "safety"
+      },
+      "screen": {
+        "diagnosis": "安全圏の様子見",
+        "action": "相手に、自分のことをひとつ多く話してみる",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "傷つかない距離を上手に保っています。急に近づく必要はなく、見せる部分を少し増やす話が合います。",
+        "check": "相手にまだ話していない、軽い話題はありますか？"
+      }
+    },
+    {
+      "id": "keep_tactics_thrill",
+      "match": {
+        "distance": "keep",
+        "pace": "tactics",
+        "need": "thrill"
+      },
+      "screen": {
+        "diagnosis": "あいまいさの楽しみ方",
+        "action": "この関係を続けたい期限を、心の中で決める",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "はっきりしない関係に心地よさがあります。続けること自体は責めず、自分が納得しているかを確かめます。",
+        "check": "半年後も同じ関係だったら、どう感じますか？"
+      }
+    },
+    {
+      "id": "keep_tactics_equal",
+      "match": {
+        "distance": "keep",
+        "pace": "tactics",
+        "need": "equal"
+      },
+      "screen": {
+        "diagnosis": "慎重な境界線",
+        "action": "うれしいことと苦手なことを、ひとつずつ伝える",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "踏み込まれたくない線がありますが、相手には見えていません。察してもらうより、軽く伝えるほうが楽になります。",
+        "check": "相手に踏み込まれて、困ったことはありますか？"
+      }
+    },
+    {
+      "id": "keep_direct_safety",
+      "match": {
+        "distance": "keep",
+        "pace": "direct",
+        "need": "safety"
+      },
+      "screen": {
+        "diagnosis": "おだやかな定位置",
+        "action": "「いまの感じが好き」と言葉にして伝える",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "無理に進めないことが、本人には自然です。言葉にしないと、相手が距離を不安に感じることがあると伝えます。",
+        "check": "いまの関係の、どこがいちばん心地よいですか？"
+      }
+    },
+    {
+      "id": "keep_direct_thrill",
+      "match": {
+        "distance": "keep",
+        "pace": "direct",
+        "need": "thrill"
+      },
+      "screen": {
+        "diagnosis": "自由と刺激の両立中",
+        "action": "ふたりで初めてのことを、ひとつ試す",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "関係は変えたくないけれど、慣れには退屈しやすい形です。相手ではなく過ごし方を変える提案が合います。",
+        "check": "最近ふたりで、初めてしたことは何ですか？"
+      }
+    },
+    {
+      "id": "keep_direct_equal",
+      "match": {
+        "distance": "keep",
+        "pace": "direct",
+        "need": "equal"
+      },
+      "screen": {
+        "diagnosis": "自立したふたり",
+        "action": "会わない時間の過ごし方も、少し話してみる",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "お互いの時間を大切にできる形です。しっかりして見えるぶん、寂しさが伝わりにくい点だけ確かめます。",
+        "check": "寂しいとき、そのことを相手に言えますか？"
+      }
+    }
+  ],
+  "fallbackResult": {
+    "id": "default_scan",
+    "screen": {
+      "diagnosis": "距離の調整中",
+      "action": "今日は、聞きたいことをひとつだけ言葉にする",
+      "waveLevel": "mid"
+    },
+    "script": {
+      "summary": "近づきたい気持ちと、守りたい気持ちが両方あります。どちらかに決めなくてよい、と伝えます。",
+      "check": "いまの関係で、変えたくないところはどこですか？"
+    }
+  }
+}

@@ -1,0 +1,383 @@
+{
+  "meta": {
+    "version": "0.1.0",
+    "theme": "relationships",
+    "title": "AI人間関係スキャン",
+    "waveColor": "#38bdf8"
+  },
+  "questions": [
+    {
+      "id": "q1_energy",
+      "slot": "energy",
+      "prompt": "人と会ったあと、どちらに近いですか？",
+      "options": [
+        {
+          "value": "drain",
+          "label": "どっと疲れる"
+        },
+        {
+          "value": "gain",
+          "label": "元気が出る"
+        }
+      ]
+    },
+    {
+      "id": "q2_role",
+      "slot": "role",
+      "prompt": "人といるとき、どちらになりがちですか？",
+      "options": [
+        {
+          "value": "adapt",
+          "label": "相手に合わせる"
+        },
+        {
+          "value": "both",
+          "label": "合わせるし、支えもする"
+        },
+        {
+          "value": "support",
+          "label": "相手を支える"
+        }
+      ]
+    },
+    {
+      "id": "q3_wish",
+      "slot": "wish",
+      "prompt": "いまの関係に、いちばん欲しいのは？",
+      "options": [
+        {
+          "value": "pace",
+          "label": "自分のペースを尊重してほしい"
+        },
+        {
+          "value": "notice",
+          "label": "がんばりに気づいてほしい"
+        },
+        {
+          "value": "distance",
+          "label": "少し距離がほしい"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "drain_adapt_pace",
+      "match": {
+        "energy": "drain",
+        "role": "adapt",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "合わせすぎの息切れ",
+        "action": "返事の前に、自分の都合をひとつ確かめる",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "相手の速さに合わせ続けて、自分の調子が後回しになっています。ペースを守ることは冷たさではない、と伝えると届きやすいです。",
+        "check": "最近、本当は急ぎたくないのに合わせた場面はありましたか？"
+      }
+    },
+    {
+      "id": "drain_adapt_notice",
+      "match": {
+        "energy": "drain",
+        "role": "adapt",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "見えない気配り疲れ",
+        "action": "今週ひとつだけ、気を配ったことを言葉で伝える",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "自然に合わせているので、周りは努力だと気づいていません。黙って察してもらうのを待つほど疲れがたまる形です。",
+        "check": "「気づいてくれたらうれしい」と思う相手は、誰ですか？"
+      }
+    },
+    {
+      "id": "drain_adapt_distance",
+      "match": {
+        "energy": "drain",
+        "role": "adapt",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "近すぎる距離の疲れ",
+        "action": "次の誘いをひとつ、短い言葉で見送る",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "断る代わりに合わせることで、距離が縮まりすぎています。離れるというより、会う回数や時間を小さくする話が合います。",
+        "check": "会う回数を半分にできるとしたら、誰との予定ですか？"
+      }
+    },
+    {
+      "id": "drain_both_pace",
+      "match": {
+        "energy": "drain",
+        "role": "both",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "ひとり二役の過負荷",
+        "action": "今日は「聞く」か「助ける」のどちらかだけにする",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "合わせる役と支える役を同時に引き受け、休む間がありません。役をひとつ減らすだけでペースが戻りやすい形です。",
+        "check": "役目をひとつ降ろすなら、どちらのほうが気が楽ですか？"
+      }
+    },
+    {
+      "id": "drain_both_notice",
+      "match": {
+        "energy": "drain",
+        "role": "both",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "縁の下のがんばり過多",
+        "action": "手伝う前に「ここまでやるね」と先に伝える",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "場が回っているのは本人の働きですが、うまく回るほど見えなくなっています。始める前に範囲を言うと、努力が伝わりやすくなります。",
+        "check": "最近「当たり前」と受け取られて、引っかかったことはありますか？"
+      }
+    },
+    {
+      "id": "drain_both_distance",
+      "match": {
+        "energy": "drain",
+        "role": "both",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "頼られすぎの渋滞",
+        "action": "すぐ返さない相手を、ひとり決めておく",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "頼みごとも気遣いも自分に集まっています。全員と離れる必要はなく、反応の速さを変えるだけでも余白ができます。",
+        "check": "通知を見て、少し身構えてしまう相手はいますか？"
+      }
+    },
+    {
+      "id": "drain_support_pace",
+      "match": {
+        "energy": "drain",
+        "role": "support",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "世話焼きのペース切れ",
+        "action": "手を貸す時間に、終わりの時刻を決める",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "支えること自体は嫌いではなく、終わりがないことが負担になっています。時間の枠を提案すると受け入れやすい形です。",
+        "check": "「ここまでなら気持ちよくできる」のは、どのくらいの時間ですか？"
+      }
+    },
+    {
+      "id": "drain_support_notice",
+      "match": {
+        "energy": "drain",
+        "role": "support",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "届いていない親切",
+        "action": "助けたあとに「助かった？」と軽く聞いてみる",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "力を尽くしているのに、手応えが返ってきていません。相手が望む助けとずれている可能性も、やさしく確かめます。",
+        "check": "その人は、どんな助け方をいちばん喜びそうですか？"
+      }
+    },
+    {
+      "id": "drain_support_distance",
+      "match": {
+        "energy": "drain",
+        "role": "support",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "背負いすぎの距離感",
+        "action": "相手の宿題をひとつ、相手に返す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "相手の問題まで自分のことのように抱えています。手を引くのではなく、相手に任せる部分を決める話が合います。",
+        "check": "それは、本当はどちらが決めることでしょうか？"
+      }
+    },
+    {
+      "id": "gain_adapt_pace",
+      "match": {
+        "energy": "gain",
+        "role": "adapt",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "なじみ上手の自分時間",
+        "action": "楽しい予定の翌日に、何もしない半日を置く",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "人といる時間は力になっていますが、合わせるぶん自分の時間が減りがちです。元気なうちに余白を確保するのが合います。",
+        "check": "ひとりの時間が足りないと感じるのは、どんなときですか？"
+      }
+    },
+    {
+      "id": "gain_adapt_notice",
+      "match": {
+        "energy": "gain",
+        "role": "adapt",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "空気を読む達人",
+        "action": "うれしかった反応を、その場で言葉にして返す",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "場を和ませる力が、本人には当たり前に見えています。相手をほめると、自分のがんばりの話もしやすくなります。",
+        "check": "人から言われて、意外だったほめ言葉はありますか？"
+      }
+    },
+    {
+      "id": "gain_adapt_distance",
+      "match": {
+        "energy": "gain",
+        "role": "adapt",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "心地よい間合い探し",
+        "action": "会う頻度を、相手ごとに変えてみる",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "人は好きでも、いつも一緒は求めていません。好きだからこそ間を空ける、という言い方がしっくりきます。",
+        "check": "会ったあと、いちばん気分が軽い相手は誰ですか？"
+      }
+    },
+    {
+      "id": "gain_both_pace",
+      "match": {
+        "energy": "gain",
+        "role": "both",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "巻き込み力の速度超過",
+        "action": "新しい約束は、ひと晩おいてから返事する",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "人から元気をもらえるので、予定を入れすぎやすい形です。勢いを止めるのではなく、返事だけ遅らせます。",
+        "check": "来月の予定で、少し多いと感じるものはありますか？"
+      }
+    },
+    {
+      "id": "gain_both_notice",
+      "match": {
+        "energy": "gain",
+        "role": "both",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "頼れる中心人物",
+        "action": "得意な役目を、自分から名乗って引き受ける",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "場の中心にいるのに、裏方として見られがちです。役目に名前をつけると、周りも感謝を伝えやすくなります。",
+        "check": "まわりから、どんな人だと思われたいですか？"
+      }
+    },
+    {
+      "id": "gain_both_distance",
+      "match": {
+        "energy": "gain",
+        "role": "both",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "にぎやかさの休憩どき",
+        "action": "集まりの途中で抜ける時刻を、先に伝えておく",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "楽しさと疲れが同時に来るタイプです。最後までいることより、よい気分で帰ることを大事にする話が合います。",
+        "check": "「ここで帰ればよかった」と思ったことはありますか？"
+      }
+    },
+    {
+      "id": "gain_support_pace",
+      "match": {
+        "energy": "gain",
+        "role": "support",
+        "wish": "pace"
+      },
+      "screen": {
+        "diagnosis": "おだやかな支え手",
+        "action": "手伝いは、自分の用事を済ませてから始める",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "支えることで力が湧く人です。順番を入れ替えるだけで、相手も自分も大切にできます。",
+        "check": "自分の用事で、後回しになっているものはありますか？"
+      }
+    },
+    {
+      "id": "gain_support_notice",
+      "match": {
+        "energy": "gain",
+        "role": "support",
+        "wish": "notice"
+      },
+      "screen": {
+        "diagnosis": "ありがとう待ちの応援団",
+        "action": "してほしいお返しを、ひとつ具体的に伝える",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "応援は喜びですが、お返しがないと少し寂しくなります。ねだるのではなく、うれしいことを教える話にします。",
+        "check": "どんなひと言があると、またやろうと思えますか？"
+      }
+    },
+    {
+      "id": "gain_support_distance",
+      "match": {
+        "energy": "gain",
+        "role": "support",
+        "wish": "distance"
+      },
+      "screen": {
+        "diagnosis": "見守り上手の手前",
+        "action": "助ける前に「手伝おうか？」と一度聞く",
+        "waveLevel": "low"
+      },
+      "script": {
+        "summary": "手を出すより見守るほうへ、関係が移る時期かもしれません。離れても支えになれる、と伝えると安心しやすいです。",
+        "check": "少し離れて見守れそうな相手は、誰ですか？"
+      }
+    }
+  ],
+  "fallbackResult": {
+    "id": "default_scan",
+    "screen": {
+      "diagnosis": "出力バランス要調整",
+      "action": "次のやり取りは70%の省エネモードで返す",
+      "waveLevel": "mid"
+    },
+    "script": {
+      "summary": "相手の期待に応える処理にリソースが寄っています。",
+      "check": "今いちばん手放したい負担はどれですか？"
+    }
+  }
+}
