@@ -4,7 +4,8 @@ import { signIcon } from './icons.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
 import { questionCount, questionsFor } from './flow.js';
 import { pickFresh } from './advice.js';
-import { THEMES, askText, chooseAsks, findAdvice, findConcern, findResult, getFlowReading, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { RANKING, THEMES, makeOrder, readReply, splitAck } from './ranking.js';
+import { askText, chooseAsks, findAdvice, findConcern, findResult, getFlowReading, getReading, lastWave, loadErrors, loadThemes, opening, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
@@ -12,7 +13,7 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { version: 2, screen: 'title', themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
+const EMPTY = { version: 2, screen: 'title', first: null, order: null, rankId: null, reply: null, direct: false, themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
 const saved = JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}');
 // 質問の形が変わる前に保存したものは、続きから使えないので捨てる
@@ -21,6 +22,7 @@ let state = saved.version === EMPTY.version ? { ...EMPTY, ...saved } : EMPTY;
 /** 今回の流れで聞いた質問と、いま聞く質問 */
 const currentQuestions = (theme) => questionsFor(theme, state.concern, state.answers);
 let code = localStorage.getItem('uranai.seerCode');
+let firstMode = localStorage.getItem('uranai.firstMode') === 'self' ? 'self' : 'random'; // 1位の決め方
 
 // ---------------------------------------------------------------- お客さん画面との通信
 
@@ -31,16 +33,19 @@ let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端�
 
 /** お客さん画面に出すものだけを送る。カンペと回答はここに加えない（回答は波の大きさだけに変える） */
 function send() {
-  const phase = { analyzing: 'analyzing', result: 'result', advice: 'result' }[state.screen] ?? 'idle';
-  const show = { id: crypto.randomUUID(), at: NOW, phase };
+  const phase = { ranking: 'result', analyzing: 'analyzing', result: 'result', advice: 'result' }[state.screen] ?? 'idle';
+  // 順位は、送り直しても同じ番号にする。お客さんが選んでいる途中で画面が最初に戻らない
+  const show = { id: state.screen === 'ranking' ? state.rankId : crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
-  if (phase !== 'idle') show.color = theme.meta.waveColor;
+  if (phase !== 'idle' && theme) show.color = theme.meta.waveColor;
   // 気がかりを見立てたときも、波だけで反応する。見立てた内容は送らない
   const wave = phase === 'idle'
     ? (theme && lastWave(currentQuestions(theme), state)) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
   if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
   const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
-  if (advice) {
+  if (state.screen === 'ranking') {
+    Object.assign(show, { diagnosis: RANKING, action: state.order.join(',') });
+  } else if (advice) {
     // 診断と同じ形で送る。お客さん画面は、しるしの名前で見分けて絵を添える
     Object.assign(show, { diagnosis: advice.name, action: advice.text });
   } else if (phase === 'result') {
@@ -60,8 +65,10 @@ function connect() {
   let first = true;
   stopWatching = watch(code, 'seen', (value) => {
     // 最初に届くのは前回の残りかもしれないので、今回送った内容への返事だけを数える
-    if (value && (!first || value.ack === sent.id)) seen = { ack: value.ack, at: Date.now() };
+    const { id, reply } = splitAck(value?.ack);
+    if (value && (!first || id === sent.id)) seen = { ack: id, at: Date.now() };
     first = false;
+    if (reply && reply !== state.reply && state.screen === 'ranking' && id === state.rankId) go({ reply });
     drawStatus();
   });
   send();
@@ -74,7 +81,7 @@ function drawStatus() {
   let text = 'お客さん画面に送っています';
   let level = 'wait';
   if (alive && seen.ack === sent.id) {
-    text = { title: 'お客さん画面：待機中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中', advice: 'お客さん画面：アドバイス中' }[state.screen];
+    text = { title: 'お客さん画面：待機中', ranking: 'お客さん画面：順位を表示中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中', advice: 'お客さん画面：アドバイス中' }[state.screen];
     level = 'good';
   } else if (now - sent.at > LATE_MS) {
     text = seen.at ? 'お客さん画面に届いていません' : 'お客さん画面が見つかりません';
@@ -93,6 +100,22 @@ function go(patch) {
   state = { ...state, ...patch };
   sessionStorage.setItem('uranai.seer', JSON.stringify(state));
   render();
+}
+
+/** お客さん画面に、テーマの順位を出す */
+function startRanking() {
+  go({ ...EMPTY, screen: 'ranking', rankId: crypto.randomUUID(), order: makeOrder(firstMode === 'self' ? state.first : null) });
+  send();
+}
+
+function startTheme(id) {
+  if (busy) return;
+  busy = true;
+  setTimeout(() => { busy = false; }, 350);
+  const fromRanking = state.screen === 'ranking';
+  go({ ...EMPTY, screen: 'question', themeId: id, asks: chooseAsks(themeData[id]),
+    concernAsk: pickFresh(`ask/${id}/concern`, themeData[id].concern?.ask.length ?? 1) });
+  if (fromRanking) send();
 }
 
 function answer(slot, value) {
@@ -115,7 +138,7 @@ function sense(id) {
 function back() {
   if (state.step === 0) {
     if (state.concern) go({ concern: null });
-    else go(EMPTY);
+    else go({ ...EMPTY, direct: true });
     return send();
   }
   const { [currentQuestions(themeData[state.themeId])[state.step - 1].slot]: _removed, ...answers } = state.answers;
@@ -173,15 +196,19 @@ let lastView = '';
 function render() {
   const theme = themeData[state.themeId];
   // 進行中のテーマをまだ読み込めていない間は、テーマ選択を出して待つ
-  const screen = !code ? 'pair' : state.screen !== 'title' && !theme ? 'title' : state.screen;
-  const views = { pair: viewPair, title: viewTitle, question: viewQuestion, analyzing: viewReading, result: viewReading, advice: viewAdvice };
+  const screen = !code ? 'pair' : !['title', 'ranking'].includes(state.screen) && !theme ? 'title' : state.screen;
+  const views = { pair: viewPair, title: viewTitle, ranking: viewRanking, question: viewQuestion, analyzing: viewReading, result: viewReading, advice: viewAdvice };
   $('app').replaceChildren(...views[screen](theme).filter(Boolean));
   $('bar').replaceChildren(...(code ? [
     el('span', { id: 'status', role: 'status' }),
     screen === 'title' ? '' : button('リセット', reset, 'small'),
   ] : []));
+  const chosen = screen === 'ranking' ? readReply(state.reply, state.order).themeId : null;
   $('controls').replaceChildren(...(
-    screen === 'analyzing' ? [button('お客さん画面に答えを出す', reveal, 'primary')]
+    screen === 'title' ? [button('診断を開始する', startRanking, 'primary',
+      THEMES.some((t) => !themeData[t.id]) || (firstMode === 'self' && !state.first))]
+      : chosen ? [button(`${labelOf(chosen)}の話に進む`, () => startTheme(chosen), 'primary', !themeData[chosen])]
+      : screen === 'analyzing' ? [button('お客さん画面に答えを出す', reveal, 'primary')]
       : screen === 'result' && findAdvice(theme, state.answers, state.reading)
         ? [button('最後のアドバイスを出す', advise, 'primary')]
       : ['result', 'advice'].includes(screen) ? [button('次のお客さんへ', reset, 'primary')] : []));
@@ -218,25 +245,69 @@ const oneDevice = () => button('1台だけで使う', () => {
   location.href = './index.html';
 }, 'quiet');
 
+const labelOf = (id) => THEMES.find((t) => t.id === id).label;
+
 function viewTitle() {
   const failed = THEMES.filter((t) => loadErrors[t.id]);
   return [
-    viewOpening(),
-    heading('何を視ますか？'),
-    el('div', { className: 'themes' }, THEMES.map((t) => {
-      const ready = Boolean(themeData[t.id]);
-      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id, asks: chooseAsks(themeData[t.id]),
-        concernAsk: pickFresh(`ask/${t.id}/concern`, themeData[t.id].concern?.ask.length ?? 1) }), 'theme', !ready);
-      node.style.setProperty('--wave', themeData[t.id]?.meta?.waveColor ?? t.color);
-      node.append(el('strong', {}, t.label), el('span', {}, ready ? t.hint : loadErrors[t.id] ? '読み込めませんでした' : '準備しています'));
-      return node;
-    })),
+    viewOpening(opening.ranking?.invite),
+    heading('いちばん上に出すテーマ'),
+    el('div', { className: 'modes' }, [['random', 'ランダム'], ['self', '自分で選ぶ']].map(([mode, label]) =>
+      pressable(label, firstMode === mode, () => {
+        firstMode = mode;
+        localStorage.setItem('uranai.firstMode', mode);
+        render();
+      }))),
+    ...(firstMode === 'self' ? [
+      el('p', { className: 'label' }, '話した印象から、気になっていそうなテーマを選びます。2位から下はランダムです。'),
+      el('div', { className: 'modes' }, THEMES.map((t) => pressable(t.label, state.first === t.id, () => go({ first: t.id })))),
+    ] : [el('p', { className: 'label' }, '4つのテーマの順位を、すべてランダムで決めます。')]),
     failed.length ? el('div', { className: 'notice', role: 'alert' },
       el('p', {}, '一部のテーマを読み込めませんでした。通信状況を確かめてください。'),
       button('もう一度読み込む', load, 'small')) : null,
+    el('details', { className: 'direct', open: state.direct },
+      el('summary', {}, '順位を出さずに、テーマを選ぶ'),
+      viewThemes()),
     el('p', { className: 'label' }, `接続番号 ${showCode(code)}`),
     button('別のお客さん画面につなぐ', unpair, 'quiet'),
     oneDevice(),
+  ];
+}
+
+function pressable(text, pressed, onclick) {
+  const node = button(text, onclick, pressed ? 'chosen' : '');
+  node.setAttribute('aria-pressed', pressed);
+  return node;
+}
+
+const viewThemes = () => el('div', { className: 'themes' }, THEMES.map((t) => {
+  const ready = Boolean(themeData[t.id]);
+  const node = button('', () => startTheme(t.id), 'theme', !ready);
+  node.style.setProperty('--wave', themeData[t.id]?.meta?.waveColor ?? t.color);
+  node.append(el('strong', {}, t.label), el('span', {}, ready ? t.hint : loadErrors[t.id] ? '読み込めませんでした' : '準備しています'));
+  return node;
+}));
+
+/** 順位を出したあと。お客さんが画面で選んだ返事に合わせて、声のかけ方を出す */
+function viewRanking() {
+  const { mood, themeId } = readReply(state.reply, state.order);
+  const name = themeId && labelOf(themeId);
+  const title = {
+    hit: `1位の「${name}」で合っていました`,
+    asking: '違ったので、選んでもらっています',
+    miss: `気になっているのは「${name}」でした`,
+    none: name ? `もっと良くしたいのは「${name}」でした` : '今は特に悩んでいないそうです',
+  }[mood] ?? 'お客さんの返事を待っています';
+  const talk = opening.ranking?.[mood === 'none' && name ? 'wish' : mood ?? 'wait'];
+  return [
+    el('p', { className: 'label' }, state.order.map((id, i) => el('span', {}, `${i + 1}位 ${labelOf(id)}`))),
+    heading(title),
+    talk ? el('section', { className: 'script' },
+      el('h2', {}, '声のかけ方'), el('p', { className: 'say' }, talk.say),
+      talk.note ? el('p', { className: 'hint' }, talk.note) : null) : null,
+    el('details', { className: 'direct' },
+      el('summary', {}, 'お客さんが言葉で答えたとき'),
+      viewThemes()),
   ];
 }
 
@@ -349,7 +420,7 @@ if (DATABASE_URL) {
   setInterval(drawStatus, 1000);
   // 途中の内容を送り直すにはテーマの中身が要るので、読み込みを待ってからつなぐ
   load().then(() => {
-    if (state.screen !== 'title' && !themeData[state.themeId]) go(EMPTY);
+    if (!['title', 'ranking'].includes(state.screen) && !themeData[state.themeId]) go(EMPTY);
     if (code) connect();
   });
 } else {

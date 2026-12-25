@@ -1,15 +1,10 @@
 import { chooseAdvice, pickFresh, readAdvice } from './advice.js';
 import { questionsFor, readTypes } from './flow.js';
 import { matchResult } from './matcher.js';
+import { THEMES } from './ranking.js';
 
-export const THEMES = [
-  { id: 'relationships', label: '人間関係', hint: '人といるときの疲れ方と距離感', color: '#38bdf8' },
-  { id: 'love', label: '恋愛', hint: '近づき方と、心が落ち着く条件', color: '#c084fc' },
-  { id: 'work', label: '仕事', hint: '消耗の原因と、手放せること', color: '#22d3ee' },
-  { id: 'money', label: 'お金のめぐり', hint: 'お金の使い方の癖と、合うルール', color: '#818cf8' },
-];
 export const themeData = {}; // { [themeId]: JSONの中身 }
-export const opening = { steps: [] }; // 最初の声かけのカンペ
+export const opening = { steps: [], ranking: null }; // 最初の声かけと、順位を出すときのカンペ
 export const signs = []; // 最後のアドバイスに使う「しるし」
 export const loadErrors = {}; // { [themeId]: 失敗の理由 }
 
@@ -43,8 +38,8 @@ export async function loadThemes() {
 async function loadOpening() {
   if (opening.steps.length) return;
   try {
-    const { steps } = await (await fetch('./data/opening.json')).json();
-    if (Array.isArray(steps)) opening.steps = steps;
+    const { steps, ranking } = await (await fetch('./data/opening.json')).json();
+    if (Array.isArray(steps)) Object.assign(opening, { steps, ranking });
   } catch { /* カンペを出さないだけにする */ }
 }
 
