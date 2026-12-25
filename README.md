@@ -6,4 +6,12 @@ GitHub Pagesで公開する静的サイトです。ビルドは不要で、`main
 
 文言は `data/` の各JSONファイルにあります。
 
+## 2台で使う
+
+`screen.html` をお客さん用の端末、`seer.html` を手元の端末で開きます。お客さん用の端末には、解析中の表示と答えだけを送ります。
+
+2台の通信にはFirebase Realtime Databaseを使います。`js/config.js` にデータベースのアドレスを入れ、Firebaseの「ルール」に `database.rules.json` の内容を設定してください。アドレスが空の間は、1台用のアプリだけが動きます。
+
+## 手元で確かめる
+
 手元で確かめるときは、このフォルダで `python3 -m http.server` を実行し、http://localhost:8000/ を開きます（`index.html` を直接開くとデータを読み込めません）。

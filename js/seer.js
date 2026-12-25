@@ -1,0 +1,263 @@
+// 手元の画面。質問の聞き方、回答の選択、カンペを出し、お客さん画面の表示を進める。
+import { DATABASE_URL } from './config.js';
+import { NOW, createWriter, readCode, showCode, watch } from './link.js';
+import { THEMES, findResult, getReading, loadErrors, loadThemes, themeData } from './themes.js';
+import { $, button, el, heading } from './ui.js';
+import { WAVES, setWave } from './wave.js';
+
+const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
+const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
+
+const EMPTY = { screen: 'title', themeId: null, step: 0, answers: {}, reading: null };
+// スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
+let state = { ...EMPTY, ...JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}') };
+let code = localStorage.getItem('uranai.seerCode');
+
+// ---------------------------------------------------------------- お客さん画面との通信
+
+let writer = null;
+let stopWatching = () => {};
+let sent = { id: null, at: 0 };
+let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端末の時刻
+
+/** お客さん画面に出すものだけを送る。カンペと回答はここに加えない */
+function send(phase) {
+  const show = { id: crypto.randomUUID(), at: NOW, phase };
+  const theme = themeData[state.themeId];
+  if (phase !== 'idle') show.color = theme.meta.waveColor;
+  if (phase === 'result') {
+    const { diagnosis, action, waveLevel } = findResult(theme, state.reading).screen;
+    Object.assign(show, { diagnosis, action, waveLevel });
+  }
+  sent = { id: show.id, at: Date.now() };
+  writer.write(show);
+  drawStatus();
+}
+
+function connect() {
+  stopWatching();
+  writer?.stop();
+  seen = { ack: null, at: 0 };
+  writer = createWriter(code, 'show');
+  let first = true;
+  stopWatching = watch(code, 'seen', (value) => {
+    // 最初に届くのは前回の残りかもしれないので、今回送った内容への返事だけを数える
+    if (value && (!first || value.ack === sent.id)) seen = { ack: value.ack, at: Date.now() };
+    first = false;
+    drawStatus();
+  });
+  send({ analyzing: 'analyzing', result: 'result' }[state.screen] ?? 'idle');
+}
+
+function drawStatus() {
+  if (!code) return;
+  const now = Date.now();
+  const alive = seen.at > 0 && now - seen.at < GONE_MS;
+  let text = 'お客さん画面に送っています';
+  let level = 'wait';
+  if (alive && seen.ack === sent.id) {
+    text = { idle: 'お客さん画面：待機中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中' }[
+      { analyzing: 'analyzing', result: 'result' }[state.screen] ?? 'idle'];
+    level = 'good';
+  } else if (now - sent.at > LATE_MS) {
+    text = seen.at ? 'お客さん画面に届いていません' : 'お客さん画面が見つかりません';
+    level = 'bad';
+  }
+  const node = $('status');
+  if (node && node.textContent !== text) node.textContent = text;
+  if (node) node.className = level;
+}
+
+// ---------------------------------------------------------------- 進行
+
+let busy = false; // 連続タップで次の質問まで答えてしまうのを防ぐ
+
+function go(patch) {
+  state = { ...state, ...patch };
+  sessionStorage.setItem('uranai.seer', JSON.stringify(state));
+  render();
+}
+
+function answer(slot, value) {
+  if (busy) return;
+  busy = true;
+  setTimeout(() => { busy = false; }, 350);
+  go({ answers: { ...state.answers, [slot]: value }, step: state.step + 1 });
+}
+
+function back() {
+  if (state.step === 0) return go(EMPTY);
+  const { [themeData[state.themeId].questions[state.step - 1].slot]: _removed, ...answers } = state.answers;
+  return go({ step: state.step - 1, answers });
+}
+
+async function analyze() {
+  if (busy) return;
+  busy = true;
+  const reading = await getReading(themeData[state.themeId], state.answers);
+  busy = false;
+  go({ screen: 'analyzing', reading });
+  send('analyzing');
+}
+
+function reveal() {
+  go({ screen: 'result' });
+  send('result');
+}
+
+function reset() {
+  const wasShowing = ['analyzing', 'result'].includes(state.screen);
+  go(EMPTY);
+  if (wasShowing) send('idle');
+}
+
+function pair(text) {
+  const next = readCode(text);
+  if (!next) return false;
+  code = next;
+  localStorage.setItem('uranai.seerCode', code);
+  go(EMPTY);
+  connect();
+  return true;
+}
+
+function unpair() {
+  stopWatching();
+  writer?.stop();
+  code = null;
+  localStorage.removeItem('uranai.seerCode');
+  go(EMPTY);
+}
+
+// ---------------------------------------------------------------- 描画
+
+let lastView = '';
+
+function render() {
+  const theme = themeData[state.themeId];
+  // 進行中のテーマをまだ読み込めていない間は、テーマ選択を出して待つ
+  const screen = !code ? 'pair' : state.screen !== 'title' && !theme ? 'title' : state.screen;
+  const views = { pair: viewPair, title: viewTitle, question: viewQuestion, analyzing: viewReading, result: viewReading };
+  $('app').replaceChildren(...views[screen](theme).filter(Boolean));
+  $('bar').replaceChildren(...(code ? [
+    el('span', { id: 'status', role: 'status' }),
+    screen === 'title' ? '' : button('リセット', reset, 'small'),
+  ] : []));
+  $('controls').replaceChildren(...(
+    screen === 'analyzing' ? [button('お客さん画面に答えを出す', reveal, 'primary')]
+      : screen === 'result' ? [button('次のお客さんへ', reset, 'primary')] : []));
+  drawStatus();
+
+  const view = `${screen}/${state.themeId}/${state.step}`;
+  if (lastView && view !== lastView) {
+    scrollTo(0, 0);
+    $('app').querySelector('h1')?.focus({ preventScroll: true });
+  }
+  lastView = view;
+  setWave(screen === 'analyzing' ? WAVES.analyzing : WAVES.title, theme?.meta?.waveColor);
+}
+
+function viewPair() {
+  const input = el('input', {
+    id: 'code', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ABCD-2345',
+  });
+  const error = el('p', { className: 'error', role: 'alert' });
+  const form = el('form', {
+    className: 'pair',
+    onsubmit(event) {
+      event.preventDefault();
+      if (!pair(input.value)) error.textContent = '接続番号は、英字と数字の8文字です。もう一度確かめてください。';
+    },
+  },
+  el('label', { htmlFor: 'code' }, 'お客さん画面に出ている接続番号'),
+  input, error, el('button', { type: 'submit', className: 'primary' }, 'つなぐ'));
+  return [heading('お客さん画面とつなぐ'), form, oneDevice()];
+}
+
+const oneDevice = () => button('1台だけで使う', () => {
+  localStorage.removeItem('uranai.role');
+  location.href = './index.html';
+}, 'quiet');
+
+function viewTitle() {
+  const failed = THEMES.filter((t) => loadErrors[t.id]);
+  return [
+    heading('何を視ますか？'),
+    el('div', { className: 'themes' }, THEMES.map((t) => {
+      const ready = Boolean(themeData[t.id]);
+      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id }), 'theme', !ready);
+      node.style.setProperty('--wave', themeData[t.id]?.meta?.waveColor ?? t.color);
+      node.append(el('strong', {}, t.label), el('span', {}, ready ? t.hint : loadErrors[t.id] ? '読み込めませんでした' : '準備しています'));
+      return node;
+    })),
+    failed.length ? el('div', { className: 'notice', role: 'alert' },
+      el('p', {}, '一部のテーマを読み込めませんでした。通信状況を確かめてください。'),
+      button('もう一度読み込む', load, 'small')) : null,
+    el('p', { className: 'label' }, `接続番号 ${showCode(code)}`),
+    button('別のお客さん画面につなぐ', unpair, 'quiet'),
+    oneDevice(),
+  ];
+}
+
+function viewQuestion(theme) {
+  const { questions } = theme;
+  const back_ = button(state.step === 0 ? 'テーマを選び直す' : 'ひとつ戻る', back, 'quiet');
+  if (state.step >= questions.length) {
+    return [heading('答えがそろいました'), viewAnswers(theme), button('解析開始', analyze, 'primary'), back_];
+  }
+  const q = questions[state.step];
+  return [
+    el('p', { className: 'label' }, `${questions.length}問中 ${state.step + 1}問目`),
+    el('section', { className: 'script' },
+      el('h2', {}, '聞き方'),
+      heading(q.script?.ask ?? q.prompt),
+      q.script?.hint ? el('p', {}, q.script.hint) : null),
+    el('div', { className: 'options' }, q.options.map((o) => {
+      const node = button(o.label, () => answer(q.slot, o.value));
+      if (o.cue) node.append(el('small', {}, o.cue));
+      return node;
+    })),
+    back_,
+  ];
+}
+
+function viewAnswers(theme, mismatched = []) {
+  return el('ul', { className: 'answers' }, theme.questions.map((q) => el('li', {},
+    q.options.find((o) => o.value === state.answers[q.slot])?.label ?? '未回答',
+    mismatched.includes(q.slot) ? el('em', {}, 'この回答は診断文とずれています') : null)));
+}
+
+function viewReading(theme) {
+  const { screen, script } = findResult(theme, state.reading);
+  return [
+    el('p', { className: 'label' }, state.screen === 'result' ? 'お客さん画面に出した答え' : 'これから出す答え'),
+    heading(screen.diagnosis),
+    el('p', { className: 'action' }, screen.action),
+    el('section', { className: 'script' },
+      el('h2', {}, '要約'), el('p', {}, script?.summary ?? '（カンペがありません）'),
+      el('h2', {}, '確かめる質問'), el('p', {}, script?.check ?? '（カンペがありません）'),
+      el('h2', {}, 'お客さんの回答'), viewAnswers(theme, state.reading.mismatched)),
+  ];
+}
+
+// ---------------------------------------------------------------- 開始
+
+async function load() {
+  await loadThemes();
+  render();
+}
+
+if (DATABASE_URL) {
+  localStorage.setItem('uranai.role', 'seer');
+  render();
+  setInterval(drawStatus, 1000);
+  // 途中の内容を送り直すにはテーマの中身が要るので、読み込みを待ってからつなぐ
+  load().then(() => {
+    if (state.screen !== 'title' && !themeData[state.themeId]) go(EMPTY);
+    if (code) connect();
+  });
+} else {
+  setWave(WAVES.title);
+  $('app').replaceChildren(heading('準備中です'), el('p', {}, '2台をつなぐ設定がまだ済んでいません。'),
+    el('a', { href: './index.html' }, '1台用のアプリを開く'));
+}

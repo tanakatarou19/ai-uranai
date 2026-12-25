@@ -131,3 +131,41 @@ dialog form { display: flex; gap: 10px; margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }
+
+/* ---- 2台用：お客さん画面。文字と波だけを画面の中央に大きく出す ---- */
+.customer { display: block; min-height: 100%; }
+.customer #wave { position: fixed; inset: 0 0 auto; height: 56vh; }
+.customer main { width: min(100%, 1100px); padding: 57vh 24px 5vh; text-align: center; }
+.customer[data-screen="result"] h1 { font-size: clamp(38px, 8.6vw, 92px); }
+.customer .action { font-size: clamp(21px, 3.6vw, 38px); text-wrap: balance; }
+.customer[data-screen="idle"] main { display: none; }
+.customer[data-screen="idle"] #wave { height: 100vh; }
+.customer button:not(#corner) { align-self: center; }
+.customer .code { font: 700 clamp(40px, 11vw, 88px)/1.2 ui-monospace, "Roboto Mono", Menlo, monospace; color: var(--cyan); }
+
+/* ---- 2台用：手元の画面。片手で読んで押せるように、波は細い飾りにとどめる ---- */
+.seer #wave { height: 56px; }
+.seer #bar:not(:empty) { position: sticky; top: 0; z-index: 1; min-height: 60px; background: #0d0a1c; border-bottom: 1px solid var(--line); }
+.seer h1, .seer[data-screen] h1 { font-size: clamp(23px, 6vw, 32px); }
+.seer .options small { display: block; margin-top: 2px; color: var(--dim); font-size: 14px; }
+.seer .script h1 + p { margin-top: 10px; color: #cfc4f5; font-size: 15px; }
+.seer #controls:not(:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
+#status { font-size: 15px; }
+#status::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #64748b; }
+#status.good::before { background: var(--cyan); }
+#status.bad { color: #fda4af; }
+#status.bad::before { background: #fb7185; }
+.pair { display: grid; gap: 12px; }
+.pair input { width: 100%; min-height: 64px; padding: 8px 18px; border: 1px solid #64748b; border-radius: 10px; background: var(--panel); color: inherit; font: 600 26px ui-monospace, "Roboto Mono", monospace; text-transform: uppercase; }
+.pair input:focus { outline: 3px solid var(--cyan); }
+.error:empty { display: none; }
+.error { color: #fda4af; font-size: 15px; }
+.notice.plain { border-color: var(--line); }
+a { color: var(--cyan); padding-block: 8px; }
+/* 横向きの低い画面でも、答えが下にはみ出さないようにする */
+@media (max-height: 480px) {
+  .customer #wave { height: 40vh; }
+  .customer main { padding-top: 41vh; gap: 8px; }
+  .customer .code { font-size: 48px; }
+  .customer[data-screen="result"] h1 { font-size: 44px; }
+}

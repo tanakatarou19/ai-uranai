@@ -1,0 +1,53 @@
+import { matchResult } from './matcher.js';
+
+export const THEMES = [
+  { id: 'relationships', label: '人間関係', hint: '人といるときの疲れ方と距離感', color: '#38bdf8' },
+  { id: 'love', label: '恋愛', hint: '近づき方と、心が落ち着く条件', color: '#c084fc' },
+  { id: 'work', label: '仕事', hint: '消耗の原因と、手放せること', color: '#22d3ee' },
+  { id: 'money', label: '金運', hint: 'お金の使い方の癖と、合うルール', color: '#818cf8' },
+];
+export const themeData = {}; // { [themeId]: JSONの中身 }
+export const loadErrors = {}; // { [themeId]: 失敗の理由 }
+
+function checkTheme(data) {
+  if (!Array.isArray(data.questions) || data.questions.length === 0) return 'questions がありません';
+  if (data.questions.some((q) => !q.slot || !q.prompt || !q.options?.length)) return 'questions に足りない項目があります';
+  if (!Array.isArray(data.results)) return 'results がありません';
+  if (!data.fallbackResult?.screen) return 'fallbackResult がありません';
+  if (!data.meta?.title) return 'meta.title がありません';
+  return null;
+}
+
+/** 4テーマを起動時にまとめて読む。読み終えれば、途中で電波が切れても進行できる */
+export async function loadThemes() {
+  await Promise.all(THEMES.filter((t) => !themeData[t.id]).map(async ({ id }) => {
+    try {
+      const response = await fetch(`./data/${id}.json`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const problem = checkTheme(data);
+      if (problem) throw new Error(problem);
+      themeData[id] = data;
+      delete loadErrors[id];
+    } catch (error) {
+      loadErrors[id] = error.message;
+    }
+  }));
+}
+
+/**
+ * 回答から診断を決める。
+ *
+ * Phase 3（GAS + LLM）: この関数の中で中継サーバーを呼ぶ。非同期のまま置き換えられる。
+ *  - APIキーはここに書かず、必ず中継サーバー側に置く。
+ *  - 失敗や時間切れのときは、下の matchResult の結果を返せば進行が止まらない。
+ *  - 生成した文章を返すなら、screen と script を分け、script は顧客側に送らない。
+ */
+export async function getReading(theme, answers) {
+  const { result, type, mismatched } = matchResult(theme, answers);
+  return { resultId: result.id, type, mismatched };
+}
+
+export function findResult(theme, reading) {
+  return theme.results.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
+}
