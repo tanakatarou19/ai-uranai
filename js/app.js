@@ -141,7 +141,7 @@ function render() {
   $('corner').hidden = seer;
   document.body.dataset.screen = state.screen;
 
-  const level = state.screen === 'question' ? lastWave(theme, state) : null;
+  const level = state.screen === 'question' ? lastWave(theme.questions, state) : null;
   if (level) react(level, theme.meta.waveColor);
   else setWave(waveFor(state, theme), theme?.meta?.waveColor);
 
