@@ -1,7 +1,7 @@
 // 手元の画面。質問の聞き方、回答の選択、カンペを出し、お客さん画面の表示を進める。
 import { DATABASE_URL } from './config.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
-import { THEMES, findResult, getReading, loadErrors, loadThemes, themeData } from './themes.js';
+import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
 
@@ -20,11 +20,14 @@ let stopWatching = () => {};
 let sent = { id: null, at: 0 };
 let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端末の時刻
 
-/** お客さん画面に出すものだけを送る。カンペと回答はここに加えない */
-function send(phase) {
+/** お客さん画面に出すものだけを送る。カンペと回答はここに加えない（回答は波の大きさだけに変える） */
+function send() {
+  const phase = ['analyzing', 'result'].includes(state.screen) ? state.screen : 'idle';
   const show = { id: crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
   if (phase !== 'idle') show.color = theme.meta.waveColor;
+  const wave = phase === 'idle' ? lastWave(theme, state) : null;
+  if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
   if (phase === 'result') {
     const { diagnosis, action, waveLevel } = findResult(theme, state.reading).screen;
     Object.assign(show, { diagnosis, action, waveLevel });
@@ -46,7 +49,7 @@ function connect() {
     first = false;
     drawStatus();
   });
-  send({ analyzing: 'analyzing', result: 'result' }[state.screen] ?? 'idle');
+  send();
 }
 
 function drawStatus() {
@@ -56,8 +59,7 @@ function drawStatus() {
   let text = 'お客さん画面に送っています';
   let level = 'wait';
   if (alive && seen.ack === sent.id) {
-    text = { idle: 'お客さん画面：待機中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中' }[
-      { analyzing: 'analyzing', result: 'result' }[state.screen] ?? 'idle'];
+    text = { title: 'お客さん画面：待機中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中' }[state.screen];
     level = 'good';
   } else if (now - sent.at > LATE_MS) {
     text = seen.at ? 'お客さん画面に届いていません' : 'お客さん画面が見つかりません';
@@ -83,12 +85,14 @@ function answer(slot, value) {
   busy = true;
   setTimeout(() => { busy = false; }, 350);
   go({ answers: { ...state.answers, [slot]: value }, step: state.step + 1 });
+  send();
 }
 
 function back() {
   if (state.step === 0) return go(EMPTY);
   const { [themeData[state.themeId].questions[state.step - 1].slot]: _removed, ...answers } = state.answers;
-  return go({ step: state.step - 1, answers });
+  go({ step: state.step - 1, answers });
+  return send();
 }
 
 async function analyze() {
@@ -97,18 +101,17 @@ async function analyze() {
   const reading = await getReading(themeData[state.themeId], state.answers);
   busy = false;
   go({ screen: 'analyzing', reading });
-  send('analyzing');
+  send();
 }
 
 function reveal() {
   go({ screen: 'result' });
-  send('result');
+  send();
 }
 
 function reset() {
-  const wasShowing = ['analyzing', 'result'].includes(state.screen);
   go(EMPTY);
-  if (wasShowing) send('idle');
+  send();
 }
 
 function pair(text) {

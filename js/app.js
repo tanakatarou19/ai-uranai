@@ -1,7 +1,7 @@
 import { DATABASE_URL } from './config.js';
-import { THEMES, findResult, getReading, loadErrors, loadThemes, themeData } from './themes.js';
+import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { $, button, el, heading, onCornerTaps, wait } from './ui.js';
-import { WAVES, setWave } from './wave.js';
+import { WAVES, react, setWave } from './wave.js';
 
 // 2台用の役割を決めた端末では、アプリを開くとその画面へ直接進む
 const role = localStorage.getItem('uranai.role');
@@ -134,7 +134,9 @@ function render() {
   $('corner').hidden = seer;
   document.body.dataset.screen = state.screen;
 
-  setWave(waveFor(state, theme), theme?.meta?.waveColor);
+  const level = state.screen === 'question' ? lastWave(theme, state) : null;
+  if (level) react(level, theme.meta.waveColor);
+  else setWave(waveFor(state, theme), theme?.meta?.waveColor);
 
   const view = `${state.screen}/${state.themeId}/${state.step}`;
   if (lastView && view !== lastView) {
@@ -251,7 +253,7 @@ function viewControls(state, theme) {
 }
 
 function waveFor(state, theme) {
-  if (state.screen === 'question') return WAVES.question(state.step);
+  if (state.screen === 'question') return WAVES.title;
   if (state.screen === 'result') {
     return WAVES.result[findResult(theme, state.reading).screen.waveLevel] ?? WAVES.result.mid;
   }

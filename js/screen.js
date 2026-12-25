@@ -3,7 +3,7 @@
 import { DATABASE_URL } from './config.js';
 import { NOW, createWriter, makeCode, showCode, watch } from './link.js';
 import { $, button, el, heading, onCornerTaps } from './ui.js';
-import { WAVES, setWave } from './wave.js';
+import { WAVES, react, setWave } from './wave.js';
 
 const ANALYZE_STEPS = ['回答を読み取っています', '思考の癖を照らし合わせています', '調整ルールを組み立てています'];
 const OLD_MS = 30 * 60 * 1000; // これより前の内容は、前のお客さんのものとみなして出さない
@@ -34,9 +34,11 @@ function drawCode() {
       ? button('全画面にする', () => document.documentElement.requestFullscreen().catch(() => {})) : '');
 }
 
-function drawIdle() {
-  setWave(WAVES.title);
+function drawIdle(show) {
   draw('idle');
+  // 質問中は、回答が選ばれるたびに波だけで反応する
+  if (show?.waveLevel) react(show.waveLevel, show.color);
+  else setWave(WAVES.title);
 }
 
 function drawAnalyzing(show) {
@@ -71,7 +73,7 @@ function receive(show) {
     const old = Date.now() - show.at > OLD_MS;
     if (show.phase === 'analyzing' && !old) drawAnalyzing(show);
     else if (show.phase === 'result' && !old) drawResult(show);
-    else drawIdle();
+    else drawIdle(old ? null : show);
   }
   report();
 }

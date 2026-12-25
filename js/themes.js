@@ -48,6 +48,12 @@ export async function getReading(theme, answers) {
   return { resultId: result.id, type, mismatched };
 }
 
+/** 直前の回答に決めてある波の大きさ。まだ答えていなければ null */
+export function lastWave(theme, { step, answers }) {
+  const q = theme?.questions[step - 1];
+  return q?.options.find((o) => o.value === answers[q.slot])?.wave ?? null;
+}
+
 export function findResult(theme, reading) {
   return theme.results.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
 }
