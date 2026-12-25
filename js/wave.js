@@ -3,6 +3,7 @@ import { $ } from './ui.js';
 // 状態ごとの波の形。amp: 高さ、rough: 細かい揺れ、speed: 流れる速さ
 export const WAVES = {
   title: { amp: 0.22, rough: 0, speed: 0.6 },
+  advice: { amp: 0.16, rough: 0, speed: 0.35 },
   analyzing: { amp: 0.85, rough: 1, speed: 3.2 },
   result: {
     low: { amp: 0.2, rough: 0, speed: 0.5 },

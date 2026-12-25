@@ -1,5 +1,6 @@
 import { DATABASE_URL } from './config.js';
-import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { signIcon } from './icons.js';
+import { THEMES, findAdvice, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading, onCornerTaps, wait } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
@@ -122,11 +123,16 @@ function render() {
   const theme = themeData[state.themeId];
   clearInterval(ticker);
 
-  const views = { title: viewTitle, question: viewQuestion, analyzing: viewAnalyzing, result: viewResult };
+  const views = { title: viewTitle, question: viewQuestion, analyzing: viewAnalyzing, result: viewResult, advice: viewAdvice };
   $('app').replaceChildren(...views[state.screen](state, theme));
 
   // カンペと手動操作は、占い師モードのときだけ作る。顧客モードでは要素そのものがない。
   const seer = mode === 'seer';
+  const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
+  if (seer && advice) {
+    $('app').append(el('section', { className: 'script' },
+      el('h2', {}, '添えるひと言'), el('p', {}, advice.tell)));
+  }
   if (seer && state.screen === 'result') $('app').append(...[viewScript(state, theme), viewFollowUp(theme)].filter(Boolean));
   $('bar').replaceChildren(...(seer
     ? [el('b', {}, '占い師モード'), button('お客さん画面に戻す', () => setMode('guest'), 'small')]
@@ -229,6 +235,18 @@ function viewResult(state, theme) {
       el('span', {}, `波のゆらぎ：${WAVE_LEVELS[screen.waveLevel] ?? WAVE_LEVELS.mid}`)),
     heading(screen.diagnosis),
     el('p', { className: 'action' }, screen.action),
+    findAdvice(theme, state.answers, state.reading)
+      ? button('最後のアドバイスを見る', () => session.set({ screen: 'advice' }), 'primary') : '',
+    button('もう一度スキャンする', reset, 'quiet'),
+  ];
+}
+
+function viewAdvice(state, theme) {
+  const { name, text } = findAdvice(theme, state.answers, state.reading);
+  return [
+    signIcon(name),
+    heading(name),
+    ...text.split('\n').map((line) => el('p', { className: 'advice' }, line)),
     button('もう一度スキャンする', reset, 'quiet'),
   ];
 }

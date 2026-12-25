@@ -1,6 +1,7 @@
 // お客さん用の画面。待機中の波、解析中、答えだけを出す。
 // カンペの入った data/ は読み込まないので、この端末にカンペが届くことはない。
 import { DATABASE_URL } from './config.js';
+import { signIcon } from './icons.js';
 import { NOW, createWriter, makeCode, showCode, watch } from './link.js';
 import { $, button, el, heading, onCornerTaps } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
@@ -54,9 +55,18 @@ function drawAnalyzing(show) {
 }
 
 function drawResult(show) {
+  // 最後のアドバイスは、しるしの名前と文が同じ形で届く。絵のある名前なら、しるしとして見せる
+  const icon = signIcon(show.diagnosis);
+  if (icon) {
+    setWave(WAVES.advice, show.color);
+    draw('advice', icon, heading(show.diagnosis), ...viewLines(show.action));
+    return;
+  }
   setWave(WAVES.result[show.waveLevel] ?? WAVES.result.mid, show.color);
   draw('result', heading(show.diagnosis), el('p', { className: 'action' }, show.action));
 }
+
+const viewLines = (text) => text.split('\n').map((line) => el('p', { className: 'advice' }, line));
 
 function report() {
   if (shownId) writer.write({ ack: shownId, at: NOW });
