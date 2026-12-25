@@ -2,8 +2,9 @@
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
+import { questionCount, questionsFor } from './flow.js';
 import { pickFresh } from './advice.js';
-import { THEMES, askText, chooseAsks, findAdvice, findConcern, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { THEMES, askText, chooseAsks, findAdvice, findConcern, findResult, getFlowReading, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
@@ -11,9 +12,14 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { screen: 'title', themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: [], reading: null };
+const EMPTY = { version: 2, screen: 'title', themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
-let state = { ...EMPTY, ...JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}') };
+const saved = JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}');
+// 質問の形が変わる前に保存したものは、続きから使えないので捨てる
+let state = saved.version === EMPTY.version ? { ...EMPTY, ...saved } : EMPTY;
+
+/** 今回の流れで聞いた質問と、いま聞く質問 */
+const currentQuestions = (theme) => questionsFor(theme, state.concern, state.answers);
 let code = localStorage.getItem('uranai.seerCode');
 
 // ---------------------------------------------------------------- お客さん画面との通信
@@ -31,7 +37,7 @@ function send() {
   if (phase !== 'idle') show.color = theme.meta.waveColor;
   // 気がかりを見立てたときも、波だけで反応する。見立てた内容は送らない
   const wave = phase === 'idle'
-    ? lastWave(theme, state) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
+    ? (theme && lastWave(currentQuestions(theme), state)) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
   if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
   const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
   if (advice) {
@@ -112,7 +118,7 @@ function back() {
     else go(EMPTY);
     return send();
   }
-  const { [themeData[state.themeId].questions[state.step - 1].slot]: _removed, ...answers } = state.answers;
+  const { [currentQuestions(themeData[state.themeId])[state.step - 1].slot]: _removed, ...answers } = state.answers;
   go({ step: state.step - 1, answers });
   return send();
 }
@@ -120,7 +126,8 @@ function back() {
 async function analyze() {
   if (busy) return;
   busy = true;
-  const reading = await getReading(themeData[state.themeId], state.answers, state.concern);
+  const theme = themeData[state.themeId];
+  const reading = await (theme.flow ? getFlowReading : getReading)(theme, state.answers, state.concern);
   busy = false;
   go({ screen: 'analyzing', reading });
   send();
@@ -234,22 +241,29 @@ function viewTitle() {
 }
 
 function viewQuestion(theme) {
-  const { questions } = theme;
   if (theme.concern && !state.concern) return viewConcern(theme);
+  const questions = currentQuestions(theme);
+  const total = questionCount(theme);
   const concern = findConcern(theme, state.concern);
   const back_ = button('ひとつ戻る', back, 'quiet');
-  if (state.step >= questions.length) {
-    return [heading('答えがそろいました'), viewAnswers(theme), button('解析開始', analyze, 'primary'), back_];
+  // 直前の答えを受け止めてから次へ進むと、会話がつながる
+  const previous = questions[state.step - 1];
+  const reply = previous?.options.find((o) => o.value === state.answers[previous.slot])?.reply;
+  const viewReply = reply ? el('section', { className: 'script' },
+    el('h2', {}, '受け止めるひと言'), el('p', { className: 'say' }, reply)) : null;
+  if (state.step >= total) {
+    return [viewReply, heading('答えがそろいました'), viewAnswers(theme), button('解析開始', analyze, 'primary'), back_];
   }
   const q = questions[state.step];
   return [
-    el('p', { className: 'label' }, `${questions.length}問中 ${state.step + 1}問目`),
+    el('p', { className: 'label' }, `${total}問中 ${state.step + 1}問目`),
+    viewReply,
     state.step === 0 && concern ? el('section', { className: 'script' },
       el('h2', {}, '寄り添うひと言'), el('p', { className: 'say' }, concern.say),
       el('p', { className: 'hint' }, '違うと言われたら、「教えてくださってありがとうございます」と受けて、そのまま質問に進みます。')) : null,
     el('section', { className: 'script' },
       el('h2', {}, '聞き方'),
-      heading(askText(q, state.asks[state.step])),
+      heading(askText(q, state.asks[q.slot])),
       q.script?.hint ? el('p', {}, q.script.hint) : null),
     el('div', { className: 'options' }, q.options.map((o) => {
       const node = button(o.label, () => answer(q.slot, o.value));
@@ -283,7 +297,7 @@ function viewConcern(theme) {
 }
 
 function viewAnswers(theme, mismatched = []) {
-  return el('ul', { className: 'answers' }, theme.questions.map((q) => el('li', {},
+  return el('ul', { className: 'answers' }, currentQuestions(theme).map((q) => el('li', {},
     q.options.find((o) => o.value === state.answers[q.slot])?.label ?? '未回答',
     mismatched.includes(q.slot) ? el('em', {}, 'この回答は診断文とずれています') : null)));
 }
@@ -307,12 +321,14 @@ function viewAdvice(theme) {
 function viewReading(theme) {
   const { screen, script } = findResult(theme, state.reading);
   const concern = findConcern(theme, state.concern);
+  const types = state.reading.types?.map((id) => theme.flow.types[id].label);
   return [
     el('p', { className: 'label' }, state.screen === 'result' ? 'お客さん画面に出した答え' : 'これから出す答え'),
     heading(screen.diagnosis),
     el('p', { className: 'action' }, screen.action),
     el('section', { className: 'script' },
       el('h2', {}, '要約'), el('p', {}, script?.summary ?? '（カンペがありません）'),
+      ...(types ? [el('h2', {}, '見えてきた傾向'), el('p', {}, `いちばん強いのは「${types[0]}」、次に「${types[1]}」`)] : []),
       el('h2', {}, '確かめる質問'), el('p', {}, script?.check ?? '（カンペがありません）'),
       ...(concern ? [el('h2', {}, `気がかりとのつなげ方（${concern.label}）`), el('p', {}, concern.link)] : []),
       el('h2', {}, 'お客さんの回答'), viewAnswers(theme, state.reading.mismatched)),

@@ -1,4 +1,5 @@
 import { chooseAdvice, pickFresh, readAdvice } from './advice.js';
+import { questionsFor, readTypes } from './flow.js';
 import { matchResult } from './matcher.js';
 
 export const THEMES = [
@@ -57,8 +58,12 @@ async function loadSigns() {
 }
 
 /** 質問ごとに、今回使う聞き方の番号を選ぶ */
-export const chooseAsks = (theme) => theme.questions.map((q) =>
-  pickFresh(`ask/${theme.meta.theme}/${q.slot}`, 1 + (q.script?.askAlt?.length ?? 0)));
+export function chooseAsks(theme) {
+  const all = theme.flow
+    ? Object.entries(theme.flow.questions).map(([slot, q]) => ({ slot, ...q })) : theme.questions;
+  return Object.fromEntries(all.map((q) =>
+    [q.slot, pickFresh(`ask/${theme.meta.theme}/${q.slot}`, 1 + (q.script?.askAlt?.length ?? 0))]));
+}
 
 /** 聞き方の文。0番は ask、1番以降は askAlt */
 export const askText = (q, index = 0) =>
@@ -87,16 +92,36 @@ export async function getReading(theme, answers, concern = null) {
 export const findConcern = (theme, id) => theme?.concern?.list.find((c) => c.id === id);
 
 /** 直前の回答に決めてある波の大きさ。まだ答えていなければ null */
-export function lastWave(theme, { step, answers }) {
-  const q = theme?.questions[step - 1];
+export function lastWave(questions, { step, answers }) {
+  const q = questions?.[step - 1];
   return q?.options.find((o) => o.value === answers[q.slot])?.wave ?? null;
 }
 
+/** 答えで次の質問が変わる流れで診断を決める。いちばん強い傾向と2番目の組み合わせで選ぶ */
+export async function getFlowReading(theme, answers, concern) {
+  const questions = questionsFor(theme, concern, answers);
+  const types = readTypes(questions, answers);
+  const result = theme.flow.results.find((r) => r.id === types.join('_')) ?? theme.fallbackResult;
+  return {
+    resultId: result.id,
+    type: result === theme.fallbackResult ? 'fallback' : 'exact',
+    mismatched: [],
+    types,
+    alt: result.screenAlt ? pickFresh(`result/${theme.meta.theme}/${result.id}`, 2) : 0,
+    advice: chooseAdvice(theme, answers, signs, concern, { questions, types }),
+  };
+}
+
 export function findResult(theme, reading) {
-  const result = theme.results.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
+  const list = reading.types ? theme.flow.results : theme.results;
+  const result = list.find((r) => r.id === reading.resultId) ?? theme.fallbackResult;
   // 診断名とアクションには2つの言い方がある。波の大きさとカンペは共通
   return reading.alt && result.screenAlt
     ? { ...result, screen: { ...result.screen, ...result.screenAlt } } : result;
 }
 
-export const findAdvice = (theme, answers, reading) => readAdvice(theme, answers, reading?.advice, signs);
+export function findAdvice(theme, answers, reading) {
+  const flow = reading?.types
+    ? { types: reading.types, questions: questionsFor(theme, reading.advice?.concern, answers) } : null;
+  return readAdvice(theme, answers, reading?.advice, signs, flow);
+}
