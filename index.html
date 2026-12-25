@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b14">
+  <meta name="robots" content="noindex">
+  <title>思考スキャン占い</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header id="bar"></header>
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <main id="app"></main>
+  <footer id="controls"></footer>
+
+  <!-- 画面右上の隠し操作。3回続けてタップすると切替の確認が出る -->
+  <button id="corner" type="button" tabindex="-1" aria-hidden="true"></button>
+  <dialog id="switch" aria-labelledby="switch-text">
+    <p id="switch-text">表示を切り替えますか？</p>
+    <form method="dialog">
+      <button value="no" autofocus>やめる</button>
+      <button value="yes">切り替える</button>
+    </form>
+  </dialog>
+
+  <noscript>このアプリを使うには、ブラウザのJavaScriptを有効にしてください。</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

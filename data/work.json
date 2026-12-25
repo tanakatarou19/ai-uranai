@@ -1,0 +1,383 @@
+{
+  "meta": {
+    "version": "0.1.0",
+    "theme": "work",
+    "title": "AI仕事スキャン",
+    "waveColor": "#22d3ee"
+  },
+  "questions": [
+    {
+      "id": "q1_drain",
+      "slot": "drain",
+      "prompt": "仕事で、いちばん消耗するのは？",
+      "options": [
+        {
+          "value": "people",
+          "label": "人とのやり取り"
+        },
+        {
+          "value": "volume",
+          "label": "仕事の量"
+        },
+        {
+          "value": "vague",
+          "label": "指示や目的のあいまいさ"
+        }
+      ]
+    },
+    {
+      "id": "q2_agency",
+      "slot": "agency",
+      "prompt": "仕事の進め方で、近いのは？",
+      "options": [
+        {
+          "value": "limited",
+          "label": "自分で決められることが少ない"
+        },
+        {
+          "value": "holding",
+          "label": "ひとりで抱え込みやすい"
+        }
+      ]
+    },
+    {
+      "id": "q3_release",
+      "slot": "release",
+      "prompt": "手放せたら、楽になりそうなのは？",
+      "options": [
+        {
+          "value": "perfect",
+          "label": "完璧にしようとすること"
+        },
+        {
+          "value": "instant",
+          "label": "すぐ返事をすること"
+        },
+        {
+          "value": "cant_refuse",
+          "label": "頼まれると断れないこと"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "people_limited_perfect",
+      "match": {
+        "drain": "people",
+        "agency": "limited",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "正解探しの気疲れ",
+        "action": "出す前に「見てほしい点」をひとつ伝える",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "相手の評価を先読みして、直しを重ねています。決める権限が少ないぶん、早めに見せるほうが楽になります。",
+        "check": "何度も直してしまうのは、誰に見せるときですか？"
+      }
+    },
+    {
+      "id": "people_limited_instant",
+      "match": {
+        "drain": "people",
+        "agency": "limited",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "呼び出し待ちの緊張",
+        "action": "返事をする時間帯を、1日2回にまとめてみる",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "相手の都合で一日が細切れになっています。返事を遅らせる不安が強いので、小さく試す言い方が合います。",
+        "check": "すぐ返さないと本当に困る連絡は、全体のどのくらいですか？"
+      }
+    },
+    {
+      "id": "people_limited_cant_refuse",
+      "match": {
+        "drain": "people",
+        "agency": "limited",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "板ばさみの受け皿",
+        "action": "頼まれたら「いつまでですか」と先に聞く",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "決められない立場なのに、頼みごとは集まっています。断るのが難しければ、期限を聞くだけでも間が生まれます。",
+        "check": "最近、引き受けたあとで後悔したことはありますか？"
+      }
+    },
+    {
+      "id": "people_holding_perfect",
+      "match": {
+        "drain": "people",
+        "agency": "holding",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "気配り込みの完成度",
+        "action": "相談を、完成の前に一度はさむ",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "相手をがっかりさせたくなくて、仕上がるまで見せずにいます。途中で見せることも信頼につながる、と伝えます。",
+        "check": "途中で見せても大丈夫そうな人は、誰ですか？"
+      }
+    },
+    {
+      "id": "people_holding_instant",
+      "match": {
+        "drain": "people",
+        "agency": "holding",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "みんなの窓口状態",
+        "action": "自分以外でも答えられる質問を、ひとつ人に回す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "早く答えるほど、質問が集まる形になっています。親切をやめるのではなく、窓口を増やす話が合います。",
+        "check": "同じ質問を、何度も受けていませんか？"
+      }
+    },
+    {
+      "id": "people_holding_cant_refuse",
+      "match": {
+        "drain": "people",
+        "agency": "holding",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "いい人の容量オーバー",
+        "action": "「今週は難しい」を、一度だけ使ってみる",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "関係を守るために引き受け、ひとりで片づけています。断っても関係は続く、という小さな経験が役に立ちます。",
+        "check": "断っても変わらず接してくれる人は、誰ですか？"
+      }
+    },
+    {
+      "id": "volume_limited_perfect",
+      "match": {
+        "drain": "volume",
+        "agency": "limited",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "全部きっちりの渋滞",
+        "action": "仕事をひとつ選び、8割の仕上がりで出す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "量は減らせないのに、すべてに同じ力をかけています。力を抜く仕事を選ぶことも段取りのうち、と伝えます。",
+        "check": "8割でも困らない仕事は、どれですか？"
+      }
+    },
+    {
+      "id": "volume_limited_instant",
+      "match": {
+        "drain": "volume",
+        "agency": "limited",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "割り込みだらけの一日",
+        "action": "朝の30分だけ、通知を切って進める",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "量そのものより、中断で進まないことが負担になっています。一日を変えるのではなく、短い時間を守る話にします。",
+        "check": "いちばん集中できるのは、何時ごろですか？"
+      }
+    },
+    {
+      "id": "volume_limited_cant_refuse",
+      "match": {
+        "drain": "volume",
+        "agency": "limited",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "増え続ける受信箱",
+        "action": "新しい依頼には、いまの仕事の一覧を見せて相談する",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "減らす権限がないまま、仕事が増えています。断る代わりに優先順位を決めてもらう形なら、動きやすくなります。",
+        "check": "仕事の優先順位を相談できる相手はいますか？"
+      }
+    },
+    {
+      "id": "volume_holding_perfect",
+      "match": {
+        "drain": "volume",
+        "agency": "holding",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "ひとり品質管理室",
+        "action": "手順を3行で書き、一部を人に渡す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "自分でやるほうが早くて確実だと感じています。質を下げる話ではなく、渡し方を工夫する話が届きやすいです。",
+        "check": "人に任せて、意外とうまくいったことはありますか？"
+      }
+    },
+    {
+      "id": "volume_holding_instant",
+      "match": {
+        "drain": "volume",
+        "agency": "holding",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "速さが呼ぶ仕事量",
+        "action": "急ぎでない返事は、翌朝に回す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "早く片づけるほど、次の仕事が来ています。速さは強みなので、使う場面を選ぶという言い方が合います。",
+        "check": "今日中でなくてもよかった仕事は、ありましたか？"
+      }
+    },
+    {
+      "id": "volume_holding_cant_refuse",
+      "match": {
+        "drain": "volume",
+        "agency": "holding",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "背負いすぎの働き者",
+        "action": "いまの仕事を書き出し、ひとつ返す相手を決める",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "引き受けた量が、周りから見えていません。限界を訴えるより、一覧にして見せるほうが伝わりやすい形です。",
+        "check": "いま抱えている仕事の数を、誰か知っていますか？"
+      }
+    },
+    {
+      "id": "vague_limited_perfect",
+      "match": {
+        "drain": "vague",
+        "agency": "limited",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "ゴールの見えない作り込み",
+        "action": "始める前に、完成の見本をひとつ確認する",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "何が正解か示されないまま、質で補おうとしています。能力の問題ではなく、情報の不足だと伝えると楽になります。",
+        "check": "完成の形を、最初に聞けていますか？"
+      }
+    },
+    {
+      "id": "vague_limited_instant",
+      "match": {
+        "drain": "vague",
+        "agency": "limited",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "見切り発車の空回り",
+        "action": "返事の前に「目的は何ですか」と一度聞く",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "早く動いたあとで、方向が変わることが多い形です。質問は遅れではなく近道、という話が合います。",
+        "check": "最近、やり直しになった仕事は何でしたか？"
+      }
+    },
+    {
+      "id": "vague_limited_cant_refuse",
+      "match": {
+        "drain": "vague",
+        "agency": "limited",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "丸投げの受け止め役",
+        "action": "引き受ける前に、範囲と期限を文字にする",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "あいまいな頼みごとを、断れずに受けています。断るより、条件をはっきりさせるほうが始めやすい形です。",
+        "check": "「とりあえずお願い」と言われること、ありませんか？"
+      }
+    },
+    {
+      "id": "vague_holding_perfect",
+      "match": {
+        "drain": "vague",
+        "agency": "holding",
+        "release": "perfect"
+      },
+      "screen": {
+        "diagnosis": "ひとり会議の長期化",
+        "action": "迷ったら15分で切り上げ、人に聞く",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "答えのない問いを、ひとりで考え続けています。考える力があるからこそ、止まりやすいと伝えます。",
+        "check": "いま、ひとりで考え続けていることは何ですか？"
+      }
+    },
+    {
+      "id": "vague_holding_instant",
+      "match": {
+        "drain": "vague",
+        "agency": "holding",
+        "release": "instant"
+      },
+      "screen": {
+        "diagnosis": "急いで埋める空白",
+        "action": "わからない点を、わからないまま共有する",
+        "waveLevel": "mid"
+      },
+      "script": {
+        "summary": "あいまいな部分を、自分の推測で素早く埋めています。早い段階で確認すると、速さがそのまま生きてきます。",
+        "check": "推測で進めて、ずれてしまったことはありますか？"
+      }
+    },
+    {
+      "id": "vague_holding_cant_refuse",
+      "match": {
+        "drain": "vague",
+        "agency": "holding",
+        "release": "cant_refuse"
+      },
+      "screen": {
+        "diagnosis": "名もなき仕事の収集家",
+        "action": "担当の決まっていない仕事を、ひとつ話題に出す",
+        "waveLevel": "high"
+      },
+      "script": {
+        "summary": "誰の仕事か決まっていないものが、自然に集まっています。やめる前に、まず見えるようにする話が合います。",
+        "check": "自分がやらないと止まる、小さな仕事はありますか？"
+      }
+    }
+  ],
+  "fallbackResult": {
+    "id": "default_scan",
+    "screen": {
+      "diagnosis": "力の配分を見直すとき",
+      "action": "今日の仕事をひとつ、明日に回してみる",
+      "waveLevel": "mid"
+    },
+    "script": {
+      "summary": "がんばりが足りないのではなく、力をかける場所が広がりすぎています。",
+      "check": "いま、いちばん頭に残っている仕事は何ですか？"
+    }
+  }
+}
