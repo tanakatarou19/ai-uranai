@@ -5,7 +5,7 @@ export const THEMES = [
   { id: 'relationships', label: '人間関係', hint: '人といるときの疲れ方と距離感', color: '#38bdf8' },
   { id: 'love', label: '恋愛', hint: '近づき方と、心が落ち着く条件', color: '#c084fc' },
   { id: 'work', label: '仕事', hint: '消耗の原因と、手放せること', color: '#22d3ee' },
-  { id: 'money', label: '金運', hint: 'お金の使い方の癖と、合うルール', color: '#818cf8' },
+  { id: 'money', label: 'お金のめぐり', hint: 'お金の使い方の癖と、合うルール', color: '#818cf8' },
 ];
 export const themeData = {}; // { [themeId]: JSONの中身 }
 export const opening = { steps: [] }; // 最初の声かけのカンペ
@@ -72,16 +72,19 @@ export const askText = (q, index = 0) =>
  *  - 失敗や時間切れのときは、下の matchResult の結果を返せば進行が止まらない。
  *  - 生成した文章を返すなら、screen と script を分け、script は顧客側に送らない。
  */
-export async function getReading(theme, answers) {
+export async function getReading(theme, answers, concern = null) {
   const { result, type, mismatched } = matchResult(theme, answers);
   return {
     resultId: result.id,
     type,
     mismatched,
     alt: result.screenAlt ? pickFresh(`result/${theme.meta.theme}/${result.id}`, 2) : 0,
-    advice: chooseAdvice(theme, answers, signs),
+    advice: chooseAdvice(theme, answers, signs, concern),
   };
 }
+
+/** 占い師が見立てた気がかり。見立てていなければ undefined */
+export const findConcern = (theme, id) => theme?.concern?.list.find((c) => c.id === id);
 
 /** 直前の回答に決めてある波の大きさ。まだ答えていなければ null */
 export function lastWave(theme, { step, answers }) {

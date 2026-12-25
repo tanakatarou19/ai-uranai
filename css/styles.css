@@ -202,3 +202,17 @@ details.script[open] { padding-bottom: 18px; }
   .customer .advice { font-size: 16px; line-height: 1.5; }
 }
 #bar button { flex: none; white-space: nowrap; }
+.advice + .advice + .advice + .advice { animation-delay: 4.2s; }
+/* 小さなスマホをお客さん画面にしたときは、絵を縮めて4つの文を収める */
+@media (max-width: 500px) {
+  .customer[data-screen="advice"] main { gap: 1.2vh; padding: 1.5vh 18px; }
+  .customer .sign { width: 20vh; height: 20vh; }
+  .customer .advice { font-size: clamp(15px, 2.35vh, 20px); line-height: 1.6; }
+}
+/* 横向きのタブレットでは、高さに合わせて絵と文字を決める */
+@media (orientation: landscape) and (min-height: 481px) {
+  .customer[data-screen="advice"] main { gap: 1.6vh; padding-block: 2vh; }
+  .customer .sign { width: 25vh; height: 25vh; }
+  .customer[data-screen="advice"] h1 { font-size: 6vh; }
+  .customer .advice { font-size: 3.1vh; line-height: 1.6; }
+}

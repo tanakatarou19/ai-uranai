@@ -2,7 +2,8 @@
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
-import { THEMES, askText, chooseAsks, findAdvice, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { pickFresh } from './advice.js';
+import { THEMES, askText, chooseAsks, findAdvice, findConcern, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
@@ -10,7 +11,7 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { screen: 'title', themeId: null, step: 0, answers: {}, asks: [], reading: null };
+const EMPTY = { screen: 'title', themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: [], reading: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
 let state = { ...EMPTY, ...JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}') };
 let code = localStorage.getItem('uranai.seerCode');
@@ -28,7 +29,9 @@ function send() {
   const show = { id: crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
   if (phase !== 'idle') show.color = theme.meta.waveColor;
-  const wave = phase === 'idle' ? lastWave(theme, state) : null;
+  // 気がかりを見立てたときも、波だけで反応する。見立てた内容は送らない
+  const wave = phase === 'idle'
+    ? lastWave(theme, state) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
   if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
   const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
   if (advice) {
@@ -94,8 +97,21 @@ function answer(slot, value) {
   send();
 }
 
+/** 気がかりを選ぶ。まだ見えないときは 'none' にして先へ進む */
+function sense(id) {
+  if (busy) return;
+  busy = true;
+  setTimeout(() => { busy = false; }, 350);
+  go({ concern: id });
+  send();
+}
+
 function back() {
-  if (state.step === 0) return go(EMPTY);
+  if (state.step === 0) {
+    if (state.concern) go({ concern: null });
+    else go(EMPTY);
+    return send();
+  }
   const { [themeData[state.themeId].questions[state.step - 1].slot]: _removed, ...answers } = state.answers;
   go({ step: state.step - 1, answers });
   return send();
@@ -104,7 +120,7 @@ function back() {
 async function analyze() {
   if (busy) return;
   busy = true;
-  const reading = await getReading(themeData[state.themeId], state.answers);
+  const reading = await getReading(themeData[state.themeId], state.answers, state.concern);
   busy = false;
   go({ screen: 'analyzing', reading });
   send();
@@ -164,7 +180,7 @@ function render() {
       : ['result', 'advice'].includes(screen) ? [button('次のお客さんへ', reset, 'primary')] : []));
   drawStatus();
 
-  const view = `${screen}/${state.themeId}/${state.step}`;
+  const view = `${screen}/${state.themeId}/${state.concern}/${state.step}`;
   if (lastView && view !== lastView) {
     scrollTo(0, 0);
     $('app').querySelector('h1')?.focus({ preventScroll: true });
@@ -202,7 +218,8 @@ function viewTitle() {
     heading('何を視ますか？'),
     el('div', { className: 'themes' }, THEMES.map((t) => {
       const ready = Boolean(themeData[t.id]);
-      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id, asks: chooseAsks(themeData[t.id]) }), 'theme', !ready);
+      const node = button('', () => go({ ...EMPTY, screen: 'question', themeId: t.id, asks: chooseAsks(themeData[t.id]),
+        concernAsk: pickFresh(`ask/${t.id}/concern`, themeData[t.id].concern?.ask.length ?? 1) }), 'theme', !ready);
       node.style.setProperty('--wave', themeData[t.id]?.meta?.waveColor ?? t.color);
       node.append(el('strong', {}, t.label), el('span', {}, ready ? t.hint : loadErrors[t.id] ? '読み込めませんでした' : '準備しています'));
       return node;
@@ -218,15 +235,18 @@ function viewTitle() {
 
 function viewQuestion(theme) {
   const { questions } = theme;
-  const back_ = button(state.step === 0 ? 'テーマを選び直す' : 'ひとつ戻る', back, 'quiet');
+  if (theme.concern && !state.concern) return viewConcern(theme);
+  const concern = findConcern(theme, state.concern);
+  const back_ = button('ひとつ戻る', back, 'quiet');
   if (state.step >= questions.length) {
     return [heading('答えがそろいました'), viewAnswers(theme), button('解析開始', analyze, 'primary'), back_];
   }
   const q = questions[state.step];
   return [
     el('p', { className: 'label' }, `${questions.length}問中 ${state.step + 1}問目`),
-    state.step === 0 && theme.talk?.lead ? el('section', { className: 'script' },
-      el('h2', {}, '質問の前に'), el('p', { className: 'say' }, theme.talk.lead)) : null,
+    state.step === 0 && concern ? el('section', { className: 'script' },
+      el('h2', {}, '寄り添うひと言'), el('p', { className: 'say' }, concern.say),
+      el('p', { className: 'hint' }, '違うと言われたら、「教えてくださってありがとうございます」と受けて、そのまま質問に進みます。')) : null,
     el('section', { className: 'script' },
       el('h2', {}, '聞き方'),
       heading(askText(q, state.asks[state.step])),
@@ -237,6 +257,28 @@ function viewQuestion(theme) {
       return node;
     })),
     back_,
+  ];
+}
+
+/** テーマを選んだあと、きっかけの質問への反応から、気がかりを見立てる */
+function viewConcern(theme) {
+  const { ask, hint, list } = theme.concern;
+  return [
+    theme.talk?.lead ? el('section', { className: 'script' },
+      el('h2', {}, '質問の前に'), el('p', { className: 'say' }, theme.talk.lead)) : null,
+    el('section', { className: 'script' },
+      el('h2', {}, 'きっかけの質問'),
+      heading(ask[state.concernAsk] ?? ask[0]),
+      el('p', {}, hint),
+      el('p', { className: 'hint' }, 'つらい出来事や身の危険の話が出たら、占いを止めて、専門の相談窓口をすすめます。')),
+    el('p', { className: 'label' }, 'いちばん気になっていそうなこと'),
+    el('div', { className: 'options' }, list.map((c) => {
+      const node = button(c.label, () => sense(c.id));
+      node.append(el('small', {}, c.cue));
+      return node;
+    })),
+    button('まだ見えないので、質問に進む', () => sense('none')),
+    button('テーマを選び直す', back, 'quiet'),
   ];
 }
 
@@ -264,6 +306,7 @@ function viewAdvice(theme) {
 
 function viewReading(theme) {
   const { screen, script } = findResult(theme, state.reading);
+  const concern = findConcern(theme, state.concern);
   return [
     el('p', { className: 'label' }, state.screen === 'result' ? 'お客さん画面に出した答え' : 'これから出す答え'),
     heading(screen.diagnosis),
@@ -271,6 +314,7 @@ function viewReading(theme) {
     el('section', { className: 'script' },
       el('h2', {}, '要約'), el('p', {}, script?.summary ?? '（カンペがありません）'),
       el('h2', {}, '確かめる質問'), el('p', {}, script?.check ?? '（カンペがありません）'),
+      ...(concern ? [el('h2', {}, `気がかりとのつなげ方（${concern.label}）`), el('p', {}, concern.link)] : []),
       el('h2', {}, 'お客さんの回答'), viewAnswers(theme, state.reading.mismatched)),
     viewFollowUp(theme),
   ];
