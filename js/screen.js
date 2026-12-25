@@ -1,9 +1,10 @@
-// お客さん用の画面。待機中の波、解析中、答えだけを出す。
-// カンペの入った data/ は読み込まないので、この端末にカンペが届くことはない。
+// お客さん用の画面。待機中の波、テーマの順位、性格判断、解析中、答えを出す。
+// data/ のうち読み込むのは、お客さんに見せる文だけの personality.json。カンペの入ったファイルは読み込まない。
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
 import { NOW, createWriter, makeCode, showCode, watch } from './link.js';
-import { RANKING, THEMES, joinAck } from './ranking.js';
+import { countAnswers, findLength, loadPersonality, personality, pickAxis, pickQuestions, readProfile } from './personality.js';
+import { RANKING, THEMES, joinAck, resultReply } from './ranking.js';
 import { $, button, el, heading, onCornerTaps } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
 
@@ -17,6 +18,7 @@ let code = store.getItem('uranai.screenCode');
 let paired = store.getItem('uranai.screenPaired') === 'yes';
 let shownId = null;
 let reply = null; // 順位へのお客さんの返事
+let quizLength = findLength(); // 性格判断の長さ。手元で選んだものが順位と一緒に届く
 let writer = null;
 let stopWatching = () => {};
 let ticker = null;
@@ -81,14 +83,80 @@ function drawPick() {
     el('p', {}, '波は揺らぐものです。いちばん気になっていることを、ひとつ選んでください。'),
     el('div', { className: 'choices' },
       THEMES.map((t, i) => choice(t.label, () => finish(String(i), t))),
-      choice('今は特に悩んでいない', () => { tell('n'); drawWish(); }, 'wide')));
+      choice('今は特に悩んでいない', () => { tell('n'); (personality.axes.length ? drawInvite : drawWish)(); }, 'wide')));
 }
 
-function drawWish() {
-  draw('pick',
+// ---- 性格判断。特に悩みのない方に出す
+
+function drawInvite() {
+  setWave(WAVES.result.low);
+  draw('invite',
     heading('穏やかな波ですね'),
-    el('p', {}, 'では、もっと良くしたいことを、ひとつ選んでください。'),
-    el('div', { className: 'choices' }, THEMES.map((t, i) => choice(t.label, () => finish(`n${i}`, t)))));
+    el('p', {}, `では、いまのあなたらしさを視てみませんか？ ${quizLength.total}の質問に、思いついたほうでお答えください。`),
+    el('div', { className: 'choices' }, choice('はじめる', () => drawQuiz(pickQuestions(quizLength.perAxis), []), 'wide')));
+}
+
+/** 質問を1つずつ出す。answers は、この端末の外に送らない */
+function drawQuiz(questions, answers) {
+  tell(`p${answers.length}`);
+  if (answers.length === questions.length) return drawProfile(countAnswers(questions, answers));
+  const q = questions[answers.length];
+  const pick = (value) => () => {
+    react('mid');
+    drawQuiz(questions, [...answers, value]);
+  };
+  draw('quiz',
+    el('p', { className: 'count' }, `${questions.length}問中 ${answers.length + 1}問目`),
+    heading(q.ask),
+    el('div', { className: 'choices' }, choice(q.a, pick('a')), choice(q.b, pick('b'))),
+    answers.length ? choice('ひとつ戻る', () => drawQuiz(questions, answers.slice(0, -1)), 'quiet') : '');
+}
+
+function drawProfile(counts) {
+  const first = pickAxis(counts);
+  tell(resultReply(counts, [first]));
+  setWave(WAVES.analyzing);
+  draw('reading', heading('回答を読み解いています'));
+  ticker = setTimeout(() => {
+    setWave(WAVES.title);
+    draw('profile',
+      heading('いまのあなたの姿'),
+      el('div', { className: 'lines' }, readProfile(counts).map((axis) => el('p', {}, axis.text))),
+      el('div', { className: 'choices' }, choice('アドバイスを見る', () => drawTip(counts, [first]), 'wide')));
+  }, READING_MS);
+}
+
+/** アドバイスと注意。「少し違う」なら、別の軸で一度だけ出し直す */
+function drawTip(counts, shown) {
+  const { advice, caution } = readProfile(counts)[shown.at(-1)];
+  const next = (fits) => () => {
+    tell(resultReply(counts, shown, fits));
+    drawWish('ほかに視てみたいことはありますか？', '気になるテーマがあれば、ひとつ選んでください。', true);
+  };
+  draw('profile',
+    el('p', { className: 'count' }, personality.theme.label),
+    heading(shown.length > 1 ? 'もうひとつのヒント' : 'これからのヒント'),
+    el('div', { className: 'lines' }, el('p', {}, advice), el('p', { className: 'caution' }, caution)),
+    el('div', { className: 'choices' },
+      choice('しっくりくる', next(true)),
+      choice('少し違う', shown.length > 1 ? next(false) : () => {
+        const both = [...shown, pickAxis(counts, shown[0])];
+        tell(resultReply(counts, both));
+        drawTip(counts, both);
+      })));
+}
+
+function drawWish(title = '穏やかな波ですね', text = 'では、もっと良くしたいことを、ひとつ選んでください。', canEnd = false) {
+  draw('pick',
+    heading(title),
+    el('p', {}, text),
+    el('div', { className: 'choices' },
+      THEMES.map((t, i) => choice(t.label, () => finish(`n${i}`, t))),
+      canEnd ? choice('今日はここまでにする', () => {
+        tell('e');
+        setWave(WAVES.title);
+        draw('reading', heading('ありがとうございました'), el('p', {}, 'ぴんと来たところだけ、持ち帰ってくださいね。'));
+      }, 'wide') : ''));
 }
 
 function finish(value, theme) {
@@ -100,7 +168,7 @@ function finish(value, theme) {
 /** 選ぶボタン。続けて押したときに、切り替わった先のボタンまで押してしまうのを防ぐ */
 function choice(text, action, className = '') {
   const drawnAt = Date.now();
-  return button(text, () => { if (Date.now() - drawnAt > 450) action(); }, className);
+  return button(text, () => { if (Date.now() - drawnAt > 350) action(); }, className);
 }
 
 function tell(value) {
@@ -131,6 +199,12 @@ function receive(show) {
   if (!paired) {
     paired = true;
     store.setItem('uranai.screenPaired', 'yes');
+  }
+  if (show.phase === 'result' && show.diagnosis === RANKING) {
+    const changed = quizLength.id !== show.waveLevel;
+    quizLength = findLength(show.waveLevel);
+    // 「はじめる」を押す前なら、手元での変更をすぐ画面に反映する
+    if (changed && show.id === shownId && document.body.dataset.screen === 'invite') drawInvite();
   }
   if (show.id !== shownId) {
     shownId = show.id;
@@ -173,6 +247,7 @@ if (DATABASE_URL) {
   onCornerTaps(renew);
   document.addEventListener('visibilitychange', keepAwake);
   keepAwake();
+  loadPersonality();
   setInterval(report, BEAT_MS);
   if (code) connect();
   else renew();
