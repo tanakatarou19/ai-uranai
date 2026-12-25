@@ -2,6 +2,7 @@
 import { DATABASE_URL } from './config.js';
 import { NOW, createWriter, readCode, showCode, watch } from './link.js';
 import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
 import { WAVES, setWave } from './wave.js';
 
@@ -185,6 +186,7 @@ const oneDevice = () => button('1台だけで使う', () => {
 function viewTitle() {
   const failed = THEMES.filter((t) => loadErrors[t.id]);
   return [
+    viewOpening(),
     heading('何を視ますか？'),
     el('div', { className: 'themes' }, THEMES.map((t) => {
       const ready = Boolean(themeData[t.id]);
@@ -211,6 +213,8 @@ function viewQuestion(theme) {
   const q = questions[state.step];
   return [
     el('p', { className: 'label' }, `${questions.length}問中 ${state.step + 1}問目`),
+    state.step === 0 && theme.talk?.lead ? el('section', { className: 'script' },
+      el('h2', {}, '質問の前に'), el('p', { className: 'say' }, theme.talk.lead)) : null,
     el('section', { className: 'script' },
       el('h2', {}, '聞き方'),
       heading(q.script?.ask ?? q.prompt),
@@ -240,6 +244,7 @@ function viewReading(theme) {
       el('h2', {}, '要約'), el('p', {}, script?.summary ?? '（カンペがありません）'),
       el('h2', {}, '確かめる質問'), el('p', {}, script?.check ?? '（カンペがありません）'),
       el('h2', {}, 'お客さんの回答'), viewAnswers(theme, state.reading.mismatched)),
+    viewFollowUp(theme),
   ];
 }
 

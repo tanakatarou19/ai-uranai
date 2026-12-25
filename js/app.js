@@ -1,5 +1,6 @@
 import { DATABASE_URL } from './config.js';
 import { THEMES, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading, onCornerTaps, wait } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
 
@@ -126,7 +127,7 @@ function render() {
 
   // カンペと手動操作は、占い師モードのときだけ作る。顧客モードでは要素そのものがない。
   const seer = mode === 'seer';
-  if (seer && state.screen === 'result') $('app').append(viewScript(state, theme));
+  if (seer && state.screen === 'result') $('app').append(...[viewScript(state, theme), viewFollowUp(theme)].filter(Boolean));
   $('bar').replaceChildren(...(seer
     ? [el('b', {}, '占い師モード'), button('お客さん画面に戻す', () => setMode('guest'), 'small')]
     : []));
@@ -149,6 +150,7 @@ function render() {
 function viewTitle() {
   const failed = THEMES.filter((t) => loadErrors[t.id]);
   return [
+    mode === 'seer' ? viewOpening() : null,
     heading('いま、何を視ますか？'),
     el('div', { className: 'themes' }, THEMES.map((t) => {
       const ready = Boolean(themeData[t.id]);
