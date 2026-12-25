@@ -21,8 +21,12 @@ export function makeOrder(first = null) {
 }
 
 // お客さんの返事は、表示中の番号のうしろに短い記号で付ける（データベースの決まりで全体は40文字まで）。
-//   y: 1位で合っている   w: 違うと答え、選んでいる途中   0〜3: 選んだテーマ
-//   n: 特に悩んでいない  n0〜n3: 悩みはないが、もっと良くしたいテーマ
+//   y: 1位で合っている    w: 違うと答え、選んでいる途中   0〜3: 選んだテーマ
+//   n: 特に悩んでいない   n0〜n3: 悩みはないが、視てみたいテーマ   e: 性格判断で終える
+//   p7: 性格判断を7問答えた
+//   r32103-1: 性格判断の結果（軸ごとに回答Aを選んだ数と、アドバイスに使った軸）
+//   r32103-14: 「少し違う」と答え、別の軸でもう一度アドバイスを出した
+//   r32103-1y: 「しっくりくる」と答えた
 export const joinAck = (id, reply) => (reply ? `${id}:${reply}` : id);
 
 export function splitAck(ack) {
@@ -30,11 +34,21 @@ export function splitAck(ack) {
   return { id, reply };
 }
 
-/** 返事の記号を読む。mood は hit / asking / miss / none、返事がまだなら null */
+export const resultReply = (counts, shown, fits) => `r${counts.join('')}-${shown.join('')}${fits ? 'y' : ''}`;
+
+/** 返事の記号を読む。返事がまだなら mood は null */
 export function readReply(reply, order) {
   if (reply === 'y') return { mood: 'hit', themeId: order[0] };
-  if (reply === 'w') return { mood: 'asking', themeId: null };
-  const [, none, index] = /^(n?)([0-3]?)$/.exec(reply ?? '') ?? [];
-  if (!none && !index) return { mood: null, themeId: null };
-  return { mood: none ? 'none' : 'miss', themeId: index ? THEMES[index].id : null };
+  if (reply === 'w') return { mood: 'asking' };
+  if (reply === 'n') return { mood: 'none' };
+  if (reply === 'e') return { mood: 'end' };
+  const [, wish, index] = /^(n?)([0-3])$/.exec(reply ?? '') ?? [];
+  if (index) return { mood: wish ? 'wish' : 'miss', themeId: THEMES[index].id };
+  const [, answered] = /^p(\d+)$/.exec(reply ?? '') ?? [];
+  if (answered) return { mood: 'quiz', answered: Number(answered) };
+  const [, counts, shown, fits] = /^r([0-3]{5})-([0-4]{1,2})(y?)$/.exec(reply ?? '') ?? [];
+  if (counts) {
+    return { mood: fits ? 'fit' : shown.length > 1 ? 'again' : 'profile', counts: [...counts].map(Number), shown: [...shown].map(Number) };
+  }
+  return { mood: null };
 }
