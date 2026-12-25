@@ -3,7 +3,6 @@ import { $ } from './ui.js';
 // 状態ごとの波の形。amp: 高さ、rough: 細かい揺れ、speed: 流れる速さ
 export const WAVES = {
   title: { amp: 0.22, rough: 0, speed: 0.6 },
-  question: (step) => ({ amp: 0.25 + step * 0.13, rough: step * 0.16, speed: 0.9 }), // 答えるたびに育つ
   analyzing: { amp: 0.85, rough: 1, speed: 3.2 },
   result: {
     low: { amp: 0.2, rough: 0, speed: 0.5 },
@@ -18,7 +17,25 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const wave = { amp: 0.2, rough: 0, speed: 1, color: '#38bdf8', phase: 0 };
 let target = { amp: 0.2, rough: 0, speed: 1 };
 
+// 回答への反応。first の形に一気に動いてから、rest の形に落ち着く
+const REACTIONS = {
+  low: { first: { amp: 0.04, rough: 0, speed: 0.4 }, rest: { amp: 0.14, rough: 0, speed: 0.5 } },
+  mid: { first: { amp: 0.65, rough: 0.5, speed: 2.4 }, rest: { amp: 0.38, rough: 0.2, speed: 0.9 } },
+  high: { first: { amp: 1, rough: 1, speed: 3.6 }, rest: { amp: 0.7, rough: 0.5, speed: 1.3 } },
+};
+const REACTION_MS = 900;
+let settling;
+
+/** 回答に合わせて波を動かす。level は選択肢の wave（low / mid / high） */
+export function react(level, color) {
+  const { first, rest } = REACTIONS[level] ?? REACTIONS.mid;
+  if (!still.matches) setWave(first, color);
+  else setWave(rest, color);
+  settling = setTimeout(() => setWave(rest, color), REACTION_MS);
+}
+
 export function setWave(shape, color = '#38bdf8') {
+  clearTimeout(settling);
   target = shape;
   wave.color = color;
   if (still.matches) {
