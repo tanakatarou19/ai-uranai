@@ -7,6 +7,7 @@ export const THEMES = [
   { id: 'money', label: '金運', hint: 'お金の使い方の癖と、合うルール', color: '#818cf8' },
 ];
 export const themeData = {}; // { [themeId]: JSONの中身 }
+export const opening = { steps: [] }; // 最初の声かけのカンペ
 export const loadErrors = {}; // { [themeId]: 失敗の理由 }
 
 function checkTheme(data) {
@@ -20,7 +21,7 @@ function checkTheme(data) {
 
 /** 4テーマを起動時にまとめて読む。読み終えれば、途中で電波が切れても進行できる */
 export async function loadThemes() {
-  await Promise.all(THEMES.filter((t) => !themeData[t.id]).map(async ({ id }) => {
+  await Promise.all([loadOpening(), ...THEMES.filter((t) => !themeData[t.id]).map(async ({ id }) => {
     try {
       const response = await fetch(`./data/${id}.json`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -32,7 +33,16 @@ export async function loadThemes() {
     } catch (error) {
       loadErrors[id] = error.message;
     }
-  }));
+  })]);
+}
+
+// 声かけのカンペは、読めなくても占いは進められるので、失敗しても止めない
+async function loadOpening() {
+  if (opening.steps.length) return;
+  try {
+    const { steps } = await (await fetch('./data/opening.json')).json();
+    if (Array.isArray(steps)) opening.steps = steps;
+  } catch { /* カンペを出さないだけにする */ }
 }
 
 /**

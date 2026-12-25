@@ -169,3 +169,16 @@ a { color: var(--cyan); padding-block: 8px; }
   .customer .code { font-size: 48px; }
   .customer[data-screen="result"] h1 { font-size: 44px; }
 }
+
+/* ---- 会話のカンペ ---- */
+.script .say { font-size: 18px; }
+.script .hint { margin-top: 2px; color: #cfc4f5; font-size: 14px; }
+.script summary { padding: 11px 0; font-weight: 600; cursor: pointer; }
+.script summary:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+details.script { padding-block: 6px; }
+details.script[open] { padding-bottom: 18px; }
+.script details { border-top: 1px solid #3b2f63; }
+.script details[open] { padding-bottom: 14px; }
+.script details .say + .say { margin-top: 10px; color: #c4b5fd; }
+.script ul:not(.answers) { margin: 0; padding-left: 1.3em; }
+.script ul:not(.answers) li + li { margin-top: 8px; }
