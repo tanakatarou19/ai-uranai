@@ -1,6 +1,7 @@
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
-import { THEMES, findAdvice, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { findAdvice, findResult, getReading, lastWave, loadErrors, loadThemes, themeData } from './themes.js';
+import { THEMES } from './ranking.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading, onCornerTaps, wait } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';

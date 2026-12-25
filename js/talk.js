@@ -4,9 +4,10 @@ import { el } from './ui.js';
 
 const say = (text) => el('p', { className: 'say' }, text);
 
-/** 最初の声かけ。開いているか閉じているかは、次に使うときまで覚えておく */
-export function viewOpening() {
+/** 最初の声かけ。closing があれば、最後の声かけを差し替える。開いているか閉じているかは、次に使うときまで覚えておく */
+export function viewOpening(closing = null) {
   if (!opening.steps.length) return null;
+  const steps = closing ? [...opening.steps.slice(0, -1), closing] : opening.steps;
   return el('details', {
     className: 'script',
     open: localStorage.getItem('uranai.opening') !== 'closed',
@@ -18,7 +19,7 @@ export function viewOpening() {
       localStorage.setItem('uranai.opening', open ? 'closed' : 'open');
     },
   }, '最初の声かけ'),
-  opening.steps.map((step) => [el('h2', {}, step.title), say(step.say), step.note ? el('p', { className: 'hint' }, step.note) : null]).flat());
+  steps.map((step) => [el('h2', {}, step.title), say(step.say), step.note ? el('p', { className: 'hint' }, step.note) : null]).flat());
 }
 
 /** 診断への反応に合わせた返し方と、話を広げる質問 */
