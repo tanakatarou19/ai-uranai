@@ -4,13 +4,15 @@ import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
 import { NOW, createWriter, makeCode, showCode, watch } from './link.js';
 import { countAnswers, findLength, loadPersonality, personality, pickAxis, pickQuestions, readProfile } from './personality.js';
-import { RANKING, THEMES, joinAck, resultReply } from './ranking.js';
+import { RANKING, THEMES, joinAck, resultReply, splitColor } from './ranking.js';
+import { play, setMusic, setVolume, unlock } from './sound.js';
 import { $, button, el, heading, onCornerTaps } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
 
 const ANALYZE_STEPS = ['回答を読み取っています', '思考の癖を照らし合わせています', '調整ルールを組み立てています'];
 const OLD_MS = 30 * 60 * 1000; // これより前の内容は、前のお客さんのものとみなして出さない
-const READING_MS = 3600; // 順位を出す前に、波を読み取っている様子を見せる時間
+const READING_MS = 3600; // 順位や結果を出す前に、読み取っている様子を見せる時間
+const RANK_DELAYS = [0.4, 1.1, 1.8, 3]; // 4位から1位までが出てくる時刻（秒）。音も同じ時刻に鳴らす
 const BEAT_MS = 20000;
 
 const store = localStorage;
@@ -43,13 +45,16 @@ function drawCode() {
 function drawIdle(show) {
   draw('idle');
   // 質問中は、回答が選ばれるたびに波だけで反応する
-  if (show?.waveLevel) react(show.waveLevel, show.color);
-  else setWave(WAVES.title);
+  if (show?.waveLevel) {
+    react(show.waveLevel, show.color);
+    play('answer', show.waveLevel);
+  } else setWave(WAVES.title);
 }
 
 function drawAnalyzing(show) {
   const status = heading(ANALYZE_STEPS[0]);
   setWave(WAVES.analyzing, show.color);
+  play('reading');
   draw('analyzing', status);
   // 答えを出すタイミングは占い師が決めるので、出るまで文言を繰り返す
   let step = 0;
@@ -59,13 +64,29 @@ function drawAnalyzing(show) {
   }, 1800);
 }
 
+/** 順位を出す前に、画面に触れてもらう。触れたところから音も鳴り始める */
+function drawTouch(show) {
+  setWave(WAVES.title);
+  const touch = button('', async () => {
+    touch.disabled = true;
+    setMusic(true);
+    await unlock();
+    tell('t');
+    drawRanking(show);
+  }, 'touch');
+  touch.append(el('span', { className: 'ring' }), heading('画面に、指でそっと触れてください'));
+  draw('touch', touch);
+}
+
 /** テーマの順位を出し、合っているかをお客さんに直接答えてもらう */
 function drawRanking(show) {
   const order = show.action.split(',').map((id) => THEMES.find((t) => t.id === id)).filter(Boolean);
   setWave(WAVES.analyzing, order[0].color);
-  draw('reading', heading('今日の波を読み取っています'));
+  play('reading');
+  draw('reading', heading('波形を確認しています'));
   ticker = setTimeout(() => {
     setWave(WAVES.result.mid, order[0].color);
+    RANK_DELAYS.forEach((delay, i) => play('rank', i, delay));
     draw('ranking',
       heading(RANKING),
       el('ol', { className: 'ranks' }, order.map((t, i) => el('li', {}, el('span', {}, `${i + 1}位`), t.label))),
@@ -103,6 +124,7 @@ function drawQuiz(questions, answers) {
   const q = questions[answers.length];
   const pick = (value) => () => {
     react('mid');
+    play('answer', 'mid');
     drawQuiz(questions, [...answers, value]);
   };
   draw('quiz',
@@ -116,9 +138,11 @@ function drawProfile(counts) {
   const first = pickAxis(counts);
   tell(resultReply(counts, [first]));
   setWave(WAVES.analyzing);
+  play('reading');
   draw('reading', heading('回答を読み解いています'));
   ticker = setTimeout(() => {
     setWave(WAVES.title);
+    play('result');
     draw('profile',
       heading('いまのあなたの姿'),
       el('div', { className: 'lines' }, readProfile(counts).map((axis) => el('p', {}, axis.text))),
@@ -162,6 +186,7 @@ function drawWish(title = '穏やかな波ですね', text = 'では、もっと
 function finish(value, theme) {
   tell(value);
   react('high', theme.color);
+  play('answer', 'high');
   draw('reading', heading('ありがとうございます'), el('p', {}, `${theme.label}のことを、ゆっくり視ていきましょう。`));
 }
 
@@ -181,10 +206,12 @@ function drawResult(show) {
   const icon = signIcon(show.diagnosis);
   if (icon) {
     setWave(WAVES.advice, show.color);
+    play('advice');
     draw('advice', icon, heading(show.diagnosis), ...viewLines(show.action));
     return;
   }
   setWave(WAVES.result[show.waveLevel] ?? WAVES.result.mid, show.color);
+  play('result');
   draw('result', heading(show.diagnosis), el('p', { className: 'action' }, show.action));
 }
 
@@ -194,8 +221,11 @@ function report() {
   if (shownId) writer.write({ ack: joinAck(shownId, reply), at: NOW });
 }
 
-function receive(show) {
-  if (!show) return;
+function receive(message) {
+  if (!message) return;
+  const { color, volume } = splitColor(message.color);
+  const show = { ...message, color };
+  setVolume(volume);
   if (!paired) {
     paired = true;
     store.setItem('uranai.screenPaired', 'yes');
@@ -210,8 +240,10 @@ function receive(show) {
     shownId = show.id;
     reply = null;
     const old = Date.now() - show.at > OLD_MS;
+    // 色が付くのは、テーマを決めてから次のお客さんに移るまで。順位の場面では、画面に触れたときに流し始める
+    setMusic(!old && Boolean(show.color));
     if (show.phase === 'analyzing' && !old) drawAnalyzing(show);
-    else if (show.phase === 'result' && !old && show.diagnosis === RANKING) drawRanking(show);
+    else if (show.phase === 'result' && !old && show.diagnosis === RANKING) drawTouch(show);
     else if (show.phase === 'result' && !old) drawResult(show);
     else drawIdle(old ? null : show);
   }
@@ -219,6 +251,7 @@ function receive(show) {
 }
 
 function connect() {
+  setMusic(false);
   stopWatching();
   writer?.stop();
   writer = createWriter(code, 'seen');
@@ -245,6 +278,8 @@ async function keepAwake() {
 if (DATABASE_URL) {
   store.setItem('uranai.role', 'screen');
   onCornerTaps(renew);
+  // 順位を出さずに始めたときも、どこかに触れれば音が鳴る
+  document.addEventListener('click', unlock);
   document.addEventListener('visibilitychange', keepAwake);
   keepAwake();
   loadPersonality();
