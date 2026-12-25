@@ -6,4 +6,10 @@ GitHub Pagesで公開する静的サイトです。ビルドは不要で、`main
 
 文言は `data/` の各JSONファイルにあります。
 
+## 2台をつなぐ設定
+
+2台の端末の通信にはFirebase Realtime Databaseを使います。`js/config.js` にデータベースのアドレスを入れ、Firebaseの「ルール」に `database.rules.json` の内容を設定してください。アドレスが空の間は、1台用のアプリだけが動きます。
+
+## 手元で確かめる
+
 手元で確かめるときは、このフォルダで `python3 -m http.server` を実行し、http://localhost:8000/ を開きます（`index.html` を直接開くとデータを読み込めません）。

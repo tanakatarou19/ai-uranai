@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-HJ-NP-Z2-9]{8}$/)",
+        ".write": "$code.matches(/^[A-HJ-NP-Z2-9]{8}$/)",
+        "show": {
+          ".validate": "newData.hasChildren(['id', 'at', 'phase'])",
+          "id": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "at": { ".validate": "newData.val() === now" },
+          "phase": { ".validate": "newData.val() === 'idle' || newData.val() === 'analyzing' || newData.val() === 'result'" },
+          "color": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "diagnosis": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "action": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "waveLevel": { ".validate": "newData.isString() && newData.val().length <= 10" },
+          "$other": { ".validate": false }
+        },
+        "seen": {
+          ".validate": "newData.hasChildren(['ack', 'at'])",
+          "ack": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
