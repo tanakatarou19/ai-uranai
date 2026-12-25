@@ -1,4 +1,5 @@
 // 最後のアドバイス。「しるし」「1問目と2問目の組み合わせ」「3問目」の3つの文をつなげて作る。
+// 占い師が気がかりを見立てていれば、しるしの次に、その気がかりへの一文を足す。
 
 const MEMORY = 'uranai.recent';
 
@@ -22,16 +23,18 @@ const parts = (theme, answers) => {
 };
 
 /** 使う文を選ぶ。結果は番号と名前だけなので、そのまま保存できる */
-export function chooseAdvice(theme, answers, signs) {
+export function chooseAdvice(theme, answers, signs, concernId = null) {
   const { pair, last } = parts(theme, answers);
   const { open, step, need } = theme.advice ?? {};
   const fitting = signs.filter((s) => s.need === need?.[last]);
   if (!open?.[pair]?.length || !step?.[last]?.length || !fitting.length) return null;
   const id = theme.meta.theme;
+  const concern = theme.concern?.list.find((c) => c.id === concernId);
   return {
     sign: fitting[pickFresh(`sign/${need[last]}`, fitting.length)].name,
     open: pickFresh(`${id}/${pair}`, open[pair].length),
     step: pickFresh(`${id}/${last}`, step[last].length),
+    ...(concern && { concern: concern.id, care: pickFresh(`${id}/care/${concern.id}`, concern.advice.length) }),
   };
 }
 
@@ -40,6 +43,8 @@ export function readAdvice(theme, answers, chosen, signs) {
   const sign = signs.find((s) => s.name === chosen?.sign);
   if (!sign) return null;
   const { pair, last } = parts(theme, answers);
-  const lines = [sign.message, theme.advice?.open?.[pair]?.[chosen.open], theme.advice?.step?.[last]?.[chosen.step]];
+  const care = chosen.concern
+    ? [theme.concern?.list.find((c) => c.id === chosen.concern)?.advice[chosen.care]] : [];
+  const lines = [sign.message, ...care, theme.advice?.open?.[pair]?.[chosen.open], theme.advice?.step?.[last]?.[chosen.step]];
   return lines.every(Boolean) ? { name: sign.name, tell: sign.tell, text: lines.join('\n') } : null;
 }
