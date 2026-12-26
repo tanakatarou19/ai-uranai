@@ -5,7 +5,7 @@ import { NOW, createWriter, readCode, showCode, watch } from './link.js';
 import { questionCount, questionsFor } from './flow.js';
 import { pickFresh } from './advice.js';
 import { LENGTHS, findLength, loadPersonality, personality, readProfile } from './personality.js';
-import { RANKING, THEMES, makeOrder, readReply, splitAck } from './ranking.js';
+import { RANKING, THEMES, joinColor, makeOrder, readReply, splitAck } from './ranking.js';
 import { askText, chooseAsks, findAdvice, findConcern, findResult, getFlowReading, getReading, lastWave, loadErrors, loadThemes, opening, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
@@ -25,6 +25,9 @@ const currentQuestions = (theme) => questionsFor(theme, state.concern, state.ans
 let code = localStorage.getItem('uranai.seerCode');
 let firstMode = localStorage.getItem('uranai.firstMode') === 'self' ? 'self' : 'random'; // 1位の決め方
 let quizLength = findLength(localStorage.getItem('uranai.quizLength')); // 性格判断の長さ
+const VOLUMES = ['切', '小', '中', '大'];
+let volume = Number(localStorage.getItem('uranai.volume') ?? 2); // お客さん画面の音の大きさ
+let volumeOpen = false;
 
 // ---------------------------------------------------------------- お客さん画面との通信
 
@@ -34,17 +37,18 @@ let sent = { id: null, at: 0 };
 let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端末の時刻
 
 /** お客さん画面に出すものだけを送る。カンペと回答はここに加えない（回答は波の大きさだけに変える） */
-function send() {
+function send({ again = false } = {}) {
   const phase = { ranking: 'result', analyzing: 'analyzing', result: 'result', advice: 'result' }[state.screen] ?? 'idle';
   // 順位は、送り直しても同じ番号にする。お客さんが選んでいる途中で画面が最初に戻らない。
-  // うしろに返事が付くので、番号は短くしておく
-  const show = { id: state.screen === 'ranking' ? state.rankId : crypto.randomUUID(), at: NOW, phase };
+  // うしろに返事が付くので、番号は短くしておく。音の大きさだけを変えたとき（again）も、同じ番号で送る
+  const show = { id: state.screen === 'ranking' ? state.rankId : again ? sent.id : crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
-  if (phase !== 'idle' && theme) show.color = theme.meta.waveColor;
+  // 待機中だけは色を付けない。お客さん画面は、色がなければBGMを止める
+  show.color = joinColor(theme?.meta.waveColor, volume);
   // 気がかりを見立てたときも、波だけで反応する。見立てた内容は送らない
   const wave = phase === 'idle'
     ? (theme && lastWave(currentQuestions(theme), state)) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
-  if (wave) Object.assign(show, { waveLevel: wave, color: theme.meta.waveColor });
+  if (wave) show.waveLevel = wave;
   const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
   if (state.screen === 'ranking') {
     Object.assign(show, { diagnosis: RANKING, action: state.order.join(','), waveLevel: quizLength.id });
@@ -115,10 +119,9 @@ function startTheme(id) {
   if (busy) return;
   busy = true;
   setTimeout(() => { busy = false; }, 350);
-  const fromRanking = state.screen === 'ranking';
   go({ ...EMPTY, screen: 'question', themeId: id, asks: chooseAsks(themeData[id]),
     concernAsk: pickFresh(`ask/${id}/concern`, themeData[id].concern?.ask.length ?? 1) });
-  if (fromRanking) send();
+  send();
 }
 
 function answer(slot, value) {
@@ -204,7 +207,9 @@ function render() {
   $('app').replaceChildren(...views[screen](theme).filter(Boolean));
   $('bar').replaceChildren(...(code ? [
     el('span', { id: 'status', role: 'status' }),
-    screen === 'title' ? '' : button('リセット', reset, 'small'),
+    el('div', { className: 'tools' }, viewVolumeButton(),
+      screen === 'title' ? '' : button('リセット', reset, 'small')),
+    volumeOpen ? viewVolumes() : '',
   ] : []));
   const { themeId: chosen, mood } = screen === 'ranking' ? readReply(state.reply, state.order) : {};
   $('controls').replaceChildren(...(
@@ -225,6 +230,25 @@ function render() {
   lastView = view;
   setWave(screen === 'analyzing' ? WAVES.analyzing : WAVES.title, theme?.meta?.waveColor);
 }
+
+function viewVolumeButton() {
+  const node = button(`音 ${VOLUMES[volume]}`, () => {
+    volumeOpen = !volumeOpen;
+    render();
+  }, 'small');
+  node.setAttribute('aria-expanded', volumeOpen);
+  return node;
+}
+
+/** お客さん画面の音の大きさ。選ぶとすぐに変わる */
+const viewVolumes = () => el('div', { className: 'volumes' }, VOLUMES.map((label, i) =>
+  pressable(label, volume === i, () => {
+    volume = i;
+    volumeOpen = false;
+    localStorage.setItem('uranai.volume', i);
+    render();
+    send({ again: true });
+  })));
 
 function viewPair() {
   const input = el('input', {
@@ -308,6 +332,7 @@ function viewRanking() {
   const name = themeId && labelOf(themeId);
   const title = {
     hit: `1位の「${name}」で合っていました`,
+    wait: 'お客さんの返事を待っています',
     asking: '違ったので、選んでもらっています',
     miss: `気になっているのは「${name}」でした`,
     none: '今は特に悩んでいないそうです',
@@ -317,8 +342,8 @@ function viewRanking() {
     again: '「少し違う」と言われ、別のヒントを出しました',
     fit: '「しっくりくる」と言われました',
     end: '性格判断で終わりました',
-  }[mood] ?? 'お客さんの返事を待っています';
-  const talk = opening.ranking?.[mood ?? 'wait'];
+  }[mood] ?? '画面に触れてもらうのを待っています';
+  const talk = opening.ranking?.[mood ?? 'touch'];
   const profile = counts && personality.axes.length ? readProfile(counts) : null;
   return [
     el('p', { className: 'label' }, state.order.map((id, i) => el('span', {}, `${i + 1}位 ${labelOf(id)}`))),
