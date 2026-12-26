@@ -8,7 +8,7 @@ export const THEMES = [
 ];
 
 /** 順位は診断と同じ形で送る。お客さん画面は、この見出しで順位だと見分ける */
-export const RANKING = '今日の波が示した順番';
+export const RANKING = '今日の波長が示した順番';
 
 /** 音の大きさは、波の色のうしろに付けて送る（例: #38bdf8;2）。色がなければ「;2」になる */
 export const joinColor = (color, volume) => `${color ?? ''};${volume}`;

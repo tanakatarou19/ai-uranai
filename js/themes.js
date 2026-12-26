@@ -4,7 +4,7 @@ import { matchResult } from './matcher.js';
 import { THEMES } from './ranking.js';
 
 export const themeData = {}; // { [themeId]: JSONの中身 }
-export const opening = { steps: [], ranking: null }; // 最初の声かけと、順位を出すときのカンペ
+export const opening = { steps: [], ranking: null, numbers: null }; // 最初の声かけ、順位を出すとき、番号の意味のカンペ
 export const signs = []; // 最後のアドバイスに使う「しるし」
 export const loadErrors = {}; // { [themeId]: 失敗の理由 }
 
@@ -38,8 +38,8 @@ export async function loadThemes() {
 async function loadOpening() {
   if (opening.steps.length) return;
   try {
-    const { steps, ranking } = await (await fetch('./data/opening.json')).json();
-    if (Array.isArray(steps)) Object.assign(opening, { steps, ranking });
+    const { steps, ranking, numbers } = await (await fetch('./data/opening.json')).json();
+    if (Array.isArray(steps)) Object.assign(opening, { steps, ranking, numbers });
   } catch { /* カンペを出さないだけにする */ }
 }
 

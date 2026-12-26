@@ -23,6 +23,16 @@
         },
         "$other": { ".validate": false }
       }
+    },
+    "pairs": {
+      "$pin": {
+        ".read": "$pin.matches(/^[1-9][0-9]{3}$/) && data.child('at').val() > now - 300000",
+        ".write": "$pin.matches(/^[1-9][0-9]{3}$/) && (!newData.exists() || !data.exists() || data.child('at').val() <= now - 300000 || data.child('room').val() === newData.child('room').val())",
+        ".validate": "newData.hasChildren(['room', 'at'])",
+        "room": { ".validate": "newData.isString() && newData.val().matches(/^[A-HJ-NP-Z2-9]{8}$/)" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
     }
   }
 }
