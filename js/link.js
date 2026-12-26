@@ -7,6 +7,9 @@ import { wait } from './ui.js';
  * rooms/<接続番号>/show : 手元の端末が書く。お客さん画面に出す内容（状態と答え）だけを入れる。
  *                         カンペとお客さんの回答は、絶対に入れない。
  * rooms/<接続番号>/seen : お客さん画面が書く。いま表示している内容の番号を返す。
+ *
+ * pairs/<4桁の番号> : つなぐときだけ使う。お客さん画面が接続番号を5分間だけ預け、つながったら消す。
+ *                      4桁は短くて当てられやすいので、つながったあとの通信には使わない。
  */
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 見間違えやすい I O 0 1 は使わない
@@ -26,7 +29,44 @@ export function readCode(text) {
 
 export const showCode = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
-const address = (code, part) => `${DATABASE_URL.replace(/\/$/, '')}/rooms/${code}/${part}.json`;
+const base = DATABASE_URL.replace(/\/$/, '');
+const address = (code, part) => `${base}/rooms/${code}/${part}.json`;
+const pinAddress = (pin) => `${base}/pairs/${pin}.json`;
+const request = (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+
+export const PIN_REFRESH_MS = 4 * 60 * 1000; // 預けた番号は5分で切れるので、その前に預け直す
+
+/** 入力された4桁の番号を整える。4桁の数字でなければ null */
+export function readPin(text) {
+  const pin = text.normalize('NFKC').replace(/\D/g, '');
+  return /^[1-9]\d{3}$/.test(pin) && !/[a-z]/i.test(text) ? pin : null;
+}
+
+/**
+ * 4桁の番号に接続番号を預け、使えた番号を返す。ほかの端末が使用中の番号は避ける。
+ * データベースのルールが古くて4桁を使えないときは null。通信できないときは例外になる。
+ */
+export async function claimPin(code, current = null) {
+  let pin = current;
+  for (let i = 0; i < 4; i += 1) {
+    pin ??= String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+    const response = await request(pinAddress(pin), { method: 'PUT', body: JSON.stringify({ room: code, at: NOW }) });
+    if (response.ok) return pin;
+    if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+    pin = null;
+  }
+  return null;
+}
+
+/** 使い終えた番号を消す。消せなくても5分で使えなくなる */
+export const releasePin = (pin) => request(pinAddress(pin), { method: 'DELETE' }).catch(() => {});
+
+/** 4桁の番号から接続番号を引く。見つからなければ null。通信できないときは例外になる */
+export async function findRoom(pin) {
+  const response = await request(pinAddress(pin));
+  if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+  return response.ok ? (await response.json())?.room ?? null : null;
+}
 
 /** 書き込み役を作る。失敗したら送り直し、待っている間に新しい内容が来たら古いほうは捨てる */
 export function createWriter(code, part) {

@@ -1,7 +1,7 @@
 // 手元の画面。質問の聞き方、回答の選択、カンペを出し、お客さん画面の表示を進める。
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
-import { NOW, createWriter, readCode, showCode, watch } from './link.js';
+import { NOW, createWriter, findRoom, readCode, readPin, watch } from './link.js';
 import { questionCount, questionsFor } from './flow.js';
 import { pickFresh } from './advice.js';
 import { LENGTHS, findLength, loadPersonality, personality, readProfile } from './personality.js';
@@ -14,7 +14,7 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { version: 2, screen: 'title', first: null, order: null, rankId: null, reply: null, direct: false, themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
+const EMPTY = { version: 2, screen: 'title', number: null, first: null, order: null, rankId: null, reply: null, direct: false, themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
 const saved = JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}');
 // 質問の形が変わる前に保存したものは、続きから使えないので捨てる
@@ -23,6 +23,7 @@ let state = saved.version === EMPTY.version ? { ...EMPTY, ...saved } : EMPTY;
 /** 今回の流れで聞いた質問と、いま聞く質問 */
 const currentQuestions = (theme) => questionsFor(theme, state.concern, state.answers);
 let code = localStorage.getItem('uranai.seerCode');
+let previousCode = localStorage.getItem('uranai.previousCode'); // お客さんのスマホにつなぐ前の画面（ふだんのタブレットなど）
 let firstMode = localStorage.getItem('uranai.firstMode') === 'self' ? 'self' : 'random'; // 1位の決め方
 let quizLength = findLength(localStorage.getItem('uranai.quizLength')); // 性格判断の長さ
 const VOLUMES = ['切', '小', '中', '大'];
@@ -177,19 +178,48 @@ function reset() {
   send();
 }
 
-function pair(text) {
-  const next = readCode(text);
-  if (!next) return false;
+/** 番号でつなぐ。うまくいかなければ、画面に出す説明を返す */
+async function pair(text) {
+  const pin = readPin(text);
+  let next = pin ? null : readCode(text);
+  if (!pin && !next) return '番号は4桁の数字です。もう一度確かめてください。';
+  if (pin) {
+    try {
+      next = await findRoom(pin);
+    } catch {
+      return '通信できませんでした。電波を確かめて、もう一度押してください。';
+    }
+    if (!next) return 'この番号の画面が見つかりません。お客さん画面に出ている番号を確かめてください。';
+  }
+  useCode(next, pin);
+  return null;
+}
+
+function useCode(next, number = null) {
   code = next;
   localStorage.setItem('uranai.seerCode', code);
-  go(EMPTY);
+  go({ ...EMPTY, number });
   connect();
-  return true;
+}
+
+/** つなぎ替える前の画面に戻る */
+function restore() {
+  const next = previousCode;
+  rememberPrevious(null);
+  useCode(next);
+}
+
+function rememberPrevious(value) {
+  previousCode = value;
+  if (value) localStorage.setItem('uranai.previousCode', value);
+  else localStorage.removeItem('uranai.previousCode');
 }
 
 function unpair() {
   stopWatching();
   writer?.stop();
+  // お客さんのスマホを続けて使っても、最初に使っていた画面を覚えておく
+  if (!previousCode) rememberPrevious(code);
   code = null;
   localStorage.removeItem('uranai.seerCode');
   go(EMPTY);
@@ -252,19 +282,38 @@ const viewVolumes = () => el('div', { className: 'volumes' }, VOLUMES.map((label
 
 function viewPair() {
   const input = el('input', {
-    id: 'code', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'ABCD-2345',
+    id: 'code', type: 'text', inputMode: 'numeric', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: '4桁の番号',
   });
   const error = el('p', { className: 'error', role: 'alert' });
+  const submit = el('button', { type: 'submit', className: 'primary' }, 'つなぐ');
   const form = el('form', {
     className: 'pair',
-    onsubmit(event) {
+    async onsubmit(event) {
       event.preventDefault();
-      if (!pair(input.value)) error.textContent = '接続番号は、英字と数字の8文字です。もう一度確かめてください。';
+      if (submit.disabled) return;
+      submit.disabled = true;
+      error.textContent = '';
+      error.textContent = await pair(input.value) ?? '';
+      submit.disabled = false;
     },
   },
-  el('label', { htmlFor: 'code' }, 'お客さん画面に出ている接続番号'),
-  input, error, el('button', { type: 'submit', className: 'primary' }, 'つなぐ'));
-  return [heading('お客さん画面とつなぐ'), form, oneDevice()];
+  el('label', { htmlFor: 'code' }, 'お客さん画面に出ている番号'),
+  input, error, submit);
+  return [
+    heading('お客さん画面とつなぐ'), form,
+    el('details', { className: 'direct' },
+      el('summary', {}, 'お客さんのスマホを使うとき'),
+      el('ol', { className: 'steps' },
+        el('li', {}, 'お客さんのスマホのカメラで、このQRコードを読み取ってもらいます。'),
+        el('li', {}, '画面に出た4桁の番号を教えてもらい、上に入れます。')),
+      el('img', { className: 'qr', src: './icons/screen-qr.svg', alt: 'お客さん画面を開くQRコード' })),
+    previousCode ? button('前の画面に戻る', restore) : null,
+    button('英字の番号が出ているとき', () => {
+      input.inputMode = 'text';
+      input.focus();
+    }, 'quiet'),
+    oneDevice(),
+  ];
 }
 
 const oneDevice = () => button('1台だけで使う', () => {
@@ -277,6 +326,7 @@ const labelOf = (id) => THEMES.find((t) => t.id === id).label;
 function viewTitle() {
   const failed = THEMES.filter((t) => loadErrors[t.id]);
   return [
+    viewNumber(),
     viewOpening(opening.ranking?.invite),
     heading('いちばん上に出すテーマ'),
     el('div', { className: 'modes' }, [['random', 'ランダム'], ['self', '自分で選ぶ']].map(([mode, label]) =>
@@ -297,10 +347,29 @@ function viewTitle() {
     el('details', { className: 'direct', open: state.direct },
       el('summary', {}, '順位を出さずに、テーマを選ぶ'),
       viewThemes()),
-    el('p', { className: 'label' }, `接続番号 ${showCode(code)}`),
+    previousCode ? button('前の画面（タブレットなど）に戻す', restore) : null,
     button('別のお客さん画面につなぐ', unpair, 'quiet'),
     oneDevice(),
   ];
+}
+
+/** つないだ直後に出す、番号の意味のカンペ。1桁の数になるまで、数字を足していく */
+function viewNumber() {
+  if (!state.number || !opening.numbers) return null;
+  const sums = [];
+  let value = state.number;
+  while (value.length > 1) {
+    const total = String([...value].reduce((sum, digit) => sum + Number(digit), 0));
+    sums.push(`${[...value].join('＋')}＝${total}`);
+    value = total;
+  }
+  const { word, say } = opening.numbers.list[value];
+  return el('section', { className: 'script' },
+    el('h2', {}, `お客さんの番号 ${state.number}`),
+    el('p', { className: 'say' }, opening.numbers.say),
+    el('p', { className: 'say' }, `この数字を足していくと、${value}になります。${value}は、${word}の数です。${say}`),
+    el('p', { className: 'hint' }, `足し方：${sums.join('、')}`),
+    el('p', { className: 'hint' }, opening.numbers.note));
 }
 
 /** 性格判断の長さを選ぶ。順位を出したあとに変えたときは、お客さん画面にも伝える */

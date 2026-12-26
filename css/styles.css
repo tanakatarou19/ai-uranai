@@ -282,3 +282,18 @@ details.script[open] { padding-bottom: 18px; }
 .ring::before, .ring::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--cyan); border-radius: 50%; animation: ripple 2.8s ease-out infinite; }
 .ring::after { animation-delay: 1.4s; }
 @keyframes ripple { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
+
+/* ---- 4桁の番号とQRコード ---- */
+.customer .pin { font-size: clamp(72px, 22vw, 168px); letter-spacing: .12em; margin-right: -.12em; }
+.qr { display: block; width: min(100%, 280px); margin: 12px auto; border-radius: 10px; }
+.steps { margin: 0; padding-left: 1.4em; }
+@media (max-height: 480px) { .customer .pin { font-size: 72px; } }
+/* お客さんのスマホでも、番号と説明が1画面に収まるようにする */
+@media (max-width: 500px) {
+  .customer[data-screen="code"] #wave { height: 34vh; }
+  .customer[data-screen="code"] main { padding-top: 35vh; gap: 12px; }
+}
+@media (max-height: 480px) {
+  .customer[data-screen="code"] #wave { height: 100vh; opacity: .25; }
+  .customer[data-screen="code"] main { position: relative; min-height: 100vh; justify-content: center; padding-block: 8px; gap: 4px; }
+}

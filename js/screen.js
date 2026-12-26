@@ -2,14 +2,14 @@
 // data/ のうち読み込むのは、お客さんに見せる文だけの personality.json。カンペの入ったファイルは読み込まない。
 import { DATABASE_URL } from './config.js';
 import { signIcon } from './icons.js';
-import { NOW, createWriter, makeCode, showCode, watch } from './link.js';
+import { NOW, PIN_REFRESH_MS, claimPin, createWriter, makeCode, releasePin, showCode, watch } from './link.js';
 import { countAnswers, findLength, loadPersonality, personality, pickAxis, pickQuestions, readProfile } from './personality.js';
 import { RANKING, THEMES, joinAck, resultReply, splitColor } from './ranking.js';
 import { play, setMusic, setVolume, unlock } from './sound.js';
 import { $, button, el, heading, onCornerTaps } from './ui.js';
 import { WAVES, react, setWave } from './wave.js';
 
-const ANALYZE_STEPS = ['回答を読み取っています', '思考の癖を照らし合わせています', '調整ルールを組み立てています'];
+const ANALYZE_STEPS = ['あなたの波長を読み取っています', '思考の癖を照らし合わせています', '調整ルールを組み立てています'];
 const OLD_MS = 30 * 60 * 1000; // これより前の内容は、前のお客さんのものとみなして出さない
 const READING_MS = 3600; // 順位や結果を出す前に、読み取っている様子を見せる時間
 const RANK_DELAYS = [0.4, 1.1, 1.8, 3]; // 4位から1位までが出てくる時刻（秒）。音も同じ時刻に鳴らす
@@ -18,6 +18,8 @@ const BEAT_MS = 20000;
 const store = localStorage;
 let code = store.getItem('uranai.screenCode');
 let paired = store.getItem('uranai.screenPaired') === 'yes';
+let pin = null; // つながるまで画面に出しておく4桁の番号
+let pinTimer = null;
 let shownId = null;
 let reply = null; // 順位へのお客さんの返事
 let quizLength = findLength(); // 性格判断の長さ。手元で選んだものが順位と一緒に届く
@@ -34,12 +36,47 @@ function draw(screen, ...nodes) {
 function drawCode() {
   shownId = null;
   setWave(WAVES.title);
+  draw('code', heading('番号を呼び出しています'));
+  preparePin();
+}
+
+/** 4桁の番号を用意して画面に出す。切れる前に同じ番号を預け直し、つながるまで続ける */
+async function preparePin() {
+  clearTimeout(pinTimer);
+  const target = code;
+  const waiting = () => !paired && code === target;
+  let next;
+  try {
+    next = await claimPin(target, pin);
+  } catch {
+    if (waiting()) {
+      if (!pin) draw('code', heading('通信を確かめています'), el('p', {}, 'つながるまで、少しお待ちください。'));
+      pinTimer = setTimeout(preparePin, 3000);
+    }
+    return;
+  }
+  if (!waiting()) {
+    if (next) releasePin(next);
+    return;
+  }
+  if (next && next === pin && document.querySelector('.code')) {
+    pinTimer = setTimeout(preparePin, PIN_REFRESH_MS);
+    return;
+  }
+  pin = next;
+  if (pin) pinTimer = setTimeout(preparePin, PIN_REFRESH_MS);
   draw('code',
-    heading('手元の端末とつなぐ'),
-    el('p', {}, '手元の端末に、この接続番号を入れてください。'),
-    el('p', { className: 'code' }, showCode(code)),
+    heading(pin ? 'あなたのパーソナルナンバー' : '手元の端末とつなぐ'),
+    el('p', { className: pin ? 'code pin' : 'code' }, pin ?? showCode(code)),
+    el('p', {}, pin ? 'いま、この画面に現れた、あなたの波長の番号です。占い師にお伝えください。' : '手元の端末に、この接続番号を入れてください。'),
     document.fullscreenEnabled
-      ? button('全画面にする', () => document.documentElement.requestFullscreen().catch(() => {})) : '');
+      ? button('全画面にする', () => document.documentElement.requestFullscreen().catch(() => {}), 'quiet') : '');
+}
+
+function finishPin() {
+  clearTimeout(pinTimer);
+  if (pin) releasePin(pin);
+  pin = null;
 }
 
 function drawIdle(show) {
@@ -83,7 +120,7 @@ function drawRanking(show) {
   const order = show.action.split(',').map((id) => THEMES.find((t) => t.id === id)).filter(Boolean);
   setWave(WAVES.analyzing, order[0].color);
   play('reading');
-  draw('reading', heading('波形を確認しています'));
+  draw('reading', heading('波長を確認しています'));
   ticker = setTimeout(() => {
     setWave(WAVES.result.mid, order[0].color);
     RANK_DELAYS.forEach((delay, i) => play('rank', i, delay));
@@ -101,7 +138,7 @@ function drawRanking(show) {
 function drawPick() {
   draw('pick',
     heading('素直なお気持ちをどうぞ'),
-    el('p', {}, '波は揺らぐものです。いちばん気になっていることを、ひとつ選んでください。'),
+    el('p', {}, '波長は揺らぐものです。いちばん気になっていることを、ひとつ選んでください。'),
     el('div', { className: 'choices' },
       THEMES.map((t, i) => choice(t.label, () => finish(String(i), t))),
       choice('今は特に悩んでいない', () => { tell('n'); (personality.axes.length ? drawInvite : drawWish)(); }, 'wide')));
@@ -112,7 +149,7 @@ function drawPick() {
 function drawInvite() {
   setWave(WAVES.result.low);
   draw('invite',
-    heading('穏やかな波ですね'),
+    heading('穏やかな波長ですね'),
     el('p', {}, `では、いまのあなたらしさを視てみませんか？ ${quizLength.total}の質問に、思いついたほうでお答えください。`),
     el('div', { className: 'choices' }, choice('はじめる', () => drawQuiz(pickQuestions(quizLength.perAxis), []), 'wide')));
 }
@@ -144,7 +181,7 @@ function drawProfile(counts) {
     setWave(WAVES.title);
     play('result');
     draw('profile',
-      heading('いまのあなたの姿'),
+      heading('いまのあなたの波長'),
       el('div', { className: 'lines' }, readProfile(counts).map((axis) => el('p', {}, axis.text))),
       el('div', { className: 'choices' }, choice('アドバイスを見る', () => drawTip(counts, [first]), 'wide')));
   }, READING_MS);
@@ -170,7 +207,7 @@ function drawTip(counts, shown) {
       })));
 }
 
-function drawWish(title = '穏やかな波ですね', text = 'では、もっと良くしたいことを、ひとつ選んでください。', canEnd = false) {
+function drawWish(title = '穏やかな波長ですね', text = 'では、もっと良くしたいことを、ひとつ選んでください。', canEnd = false) {
   draw('pick',
     heading(title),
     el('p', {}, text),
@@ -229,6 +266,7 @@ function receive(message) {
   if (!paired) {
     paired = true;
     store.setItem('uranai.screenPaired', 'yes');
+    finishPin();
   }
   if (show.phase === 'result' && show.diagnosis === RANKING) {
     const changed = quizLength.id !== show.waveLevel;
@@ -261,6 +299,7 @@ function connect() {
 }
 
 function renew() {
+  finishPin();
   code = makeCode();
   paired = false;
   store.setItem('uranai.screenCode', code);
@@ -281,10 +320,15 @@ if (DATABASE_URL) {
   // 順位を出さずに始めたときも、どこかに触れれば音が鳴る
   document.addEventListener('click', unlock);
   document.addEventListener('visibilitychange', keepAwake);
+  // 画面を閉じている間に番号が切れていることがあるので、戻ったら預け直す
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !paired) preparePin(); });
   keepAwake();
   loadPersonality();
   setInterval(report, BEAT_MS);
-  if (code) connect();
+  // QRコードから開いたときは、前に使った番号があっても新しい番号で始める。読み込み直しでは変えない
+  const fresh = location.hash === '#new';
+  if (fresh) history.replaceState(null, '', location.pathname);
+  if (code && !fresh) connect();
   else renew();
 } else {
   setWave(WAVES.title);
