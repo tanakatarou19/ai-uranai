@@ -4,8 +4,8 @@ import { signIcon } from './icons.js';
 import { NOW, createWriter, findRoom, readCode, readPin, watch } from './link.js';
 import { questionCount, questionsFor } from './flow.js';
 import { pickFresh } from './advice.js';
-import { LENGTHS, findLength, loadPersonality, personality, readProfile } from './personality.js';
-import { RANKING, THEMES, joinColor, makeOrder, readReply, splitAck } from './ranking.js';
+import { LENGTHS, countAnswers, findLength, loadPersonality, personality, pickAxis, pickQuestions, readProfile } from './personality.js';
+import { HINTS, PROFILE, RANKING, THEMES, joinColor, makeOrder, readReply, splitAck } from './ranking.js';
 import { askText, chooseAsks, findAdvice, findConcern, findResult, getFlowReading, getReading, lastWave, loadErrors, loadThemes, opening, themeData } from './themes.js';
 import { viewFollowUp, viewOpening } from './talk.js';
 import { $, button, el, heading } from './ui.js';
@@ -14,7 +14,7 @@ import { WAVES, setWave } from './wave.js';
 const LATE_MS = 5000; // 送ってからこの時間がたっても表示の返事がなければ知らせる
 const GONE_MS = 50000; // お客さん画面は20秒ごとに返事をする。それが途絶えたと判断する時間
 
-const EMPTY = { version: 2, screen: 'title', number: null, first: null, order: null, rankId: null, reply: null, direct: false, themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null };
+const EMPTY = { version: 3, screen: 'title', number: null, first: null, order: null, rankId: null, reply: null, direct: false, themeId: null, concern: null, concernAsk: 0, step: 0, answers: {}, asks: {}, reading: null, quiz: null };
 // スマホがアプリを一度閉じても続きから戻れるように、開いている間だけ進み具合を残す
 const saved = JSON.parse(sessionStorage.getItem('uranai.seer') ?? '{}');
 // 質問の形が変わる前に保存したものは、続きから使えないので捨てる
@@ -25,6 +25,9 @@ const currentQuestions = (theme) => questionsFor(theme, state.concern, state.ans
 let code = localStorage.getItem('uranai.seerCode');
 let previousCode = localStorage.getItem('uranai.previousCode'); // お客さんのスマホにつなぐ前の画面（ふだんのタブレットなど）
 let firstMode = localStorage.getItem('uranai.firstMode') === 'self' ? 'self' : 'random'; // 1位の決め方
+// 性格判断の場面。テーマを決めずに進む
+const QUIZ_SCREENS = ['quiz', 'quizReading', 'profile', 'tip'];
+const QUIZ_COLOR = '#38bdf8';
 let quizLength = findLength(localStorage.getItem('uranai.quizLength')); // 性格判断の長さ
 const VOLUMES = ['切', '小', '中', '大'];
 let volume = Number(localStorage.getItem('uranai.volume') ?? 2); // お客さん画面の音の大きさ
@@ -39,20 +42,25 @@ let seen = { ack: null, at: 0 }; // at は、返事を受け取ったこの端�
 
 /** お客さん画面に出すものだけを送る。カンペと回答はここに加えない（回答は波の大きさだけに変える） */
 function send({ again = false } = {}) {
-  const phase = { ranking: 'result', analyzing: 'analyzing', result: 'result', advice: 'result' }[state.screen] ?? 'idle';
+  const phase = { ranking: 'result', analyzing: 'analyzing', quizReading: 'analyzing', result: 'result', advice: 'result', profile: 'result', tip: 'result' }[state.screen] ?? 'idle';
   // 順位は、送り直しても同じ番号にする。お客さんが選んでいる途中で画面が最初に戻らない。
   // うしろに返事が付くので、番号は短くしておく。音の大きさだけを変えたとき（again）も、同じ番号で送る
   const show = { id: state.screen === 'ranking' ? state.rankId : again ? sent.id : crypto.randomUUID(), at: NOW, phase };
   const theme = themeData[state.themeId];
   // 待機中だけは色を付けない。お客さん画面は、色がなければBGMを止める
-  show.color = joinColor(theme?.meta.waveColor, volume);
+  show.color = joinColor(theme?.meta.waveColor ?? (QUIZ_SCREENS.includes(state.screen) ? QUIZ_COLOR : undefined), volume);
   // 気がかりを見立てたときも、波だけで反応する。見立てた内容は送らない
-  const wave = phase === 'idle'
+  const wave = state.screen === 'quiz' ? { a: 'low', b: 'high' }[state.quiz.answers.at(-1)] : phase === 'idle'
     ? (theme && lastWave(currentQuestions(theme), state)) ?? (findConcern(theme, state.concern) ? 'mid' : null) : null;
   if (wave) show.waveLevel = wave;
   const advice = state.screen === 'advice' ? findAdvice(theme, state.answers, state.reading) : null;
   if (state.screen === 'ranking') {
-    Object.assign(show, { diagnosis: RANKING, action: state.order.join(','), waveLevel: quizLength.id });
+    Object.assign(show, { diagnosis: RANKING, action: state.order.join(',') });
+  } else if (state.screen === 'profile') {
+    Object.assign(show, { diagnosis: PROFILE, action: readQuiz().map((axis) => axis.text).join('\n') });
+  } else if (state.screen === 'tip') {
+    const { advice: hint, caution } = currentHint();
+    Object.assign(show, { diagnosis: HINTS[state.quiz.shown.length - 1], action: `${hint}\n${caution}` });
   } else if (advice) {
     // 診断と同じ形で送る。お客さん画面は、しるしの名前で見分けて絵を添える
     Object.assign(show, { diagnosis: advice.name, action: advice.text });
@@ -89,7 +97,7 @@ function drawStatus() {
   let text = 'お客さん画面に送っています';
   let level = 'wait';
   if (alive && seen.ack === sent.id) {
-    text = { title: 'お客さん画面：待機中', ranking: 'お客さん画面：順位を表示中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中', advice: 'お客さん画面：アドバイス中' }[state.screen];
+    text = { title: 'お客さん画面：待機中', ranking: 'お客さん画面：順位を表示中', question: 'お客さん画面：波を表示中', analyzing: 'お客さん画面：解析中', result: 'お客さん画面：答えを表示中', advice: 'お客さん画面：アドバイス中', quiz: 'お客さん画面：波を表示中', quizReading: 'お客さん画面：解析中', profile: 'お客さん画面：結果を表示中', tip: 'お客さん画面：ヒントを表示中' }[state.screen];
     level = 'good';
   } else if (now - sent.at > LATE_MS) {
     text = seen.at ? 'お客さん画面に届いていません' : 'お客さん画面が見つかりません';
@@ -151,6 +159,31 @@ function back() {
   const { [currentQuestions(themeData[state.themeId])[state.step - 1].slot]: _removed, ...answers } = state.answers;
   go({ step: state.step - 1, answers });
   return send();
+}
+
+// ---- 性格判断。特に悩みのない方に、声で聞いて手元で答えを選ぶ
+
+const readQuiz = () => readProfile(countAnswers(state.quiz.questions, state.quiz.answers));
+const currentHint = () => readQuiz()[state.quiz.shown.at(-1)];
+
+/** 性格判断を次の状態に進めて、お客さん画面に伝える */
+function goQuiz(screen, patch = {}) {
+  if (busy) return;
+  busy = true;
+  setTimeout(() => { busy = false; }, 350);
+  go({ screen, quiz: { ...state.quiz, ...patch } });
+  send();
+}
+
+function startQuiz() {
+  if (busy) return;
+  state = EMPTY;
+  goQuiz('quiz', { questions: pickQuestions(quizLength.perAxis), answers: [], shown: [] });
+}
+
+function showHint() {
+  const { questions, answers, shown } = state.quiz;
+  goQuiz('tip', { shown: [...shown, pickAxis(countAnswers(questions, answers), shown[0])] });
 }
 
 async function analyze() {
@@ -229,11 +262,14 @@ function unpair() {
 
 let lastView = '';
 
+const needsTheme = () => !['title', 'ranking', ...QUIZ_SCREENS].includes(state.screen);
+
 function render() {
   const theme = themeData[state.themeId];
   // 進行中のテーマをまだ読み込めていない間は、テーマ選択を出して待つ
-  const screen = !code ? 'pair' : !['title', 'ranking'].includes(state.screen) && !theme ? 'title' : state.screen;
-  const views = { pair: viewPair, title: viewTitle, ranking: viewRanking, question: viewQuestion, analyzing: viewReading, result: viewReading, advice: viewAdvice };
+  const screen = !code ? 'pair' : needsTheme() && !theme ? 'title' : state.screen;
+  const views = { pair: viewPair, title: viewTitle, ranking: viewRanking, question: viewQuestion, analyzing: viewReading, result: viewReading, advice: viewAdvice,
+    quiz: viewQuiz, quizReading: viewProfile, profile: viewProfile, tip: viewHint };
   $('app').replaceChildren(...views[screen](theme).filter(Boolean));
   $('bar').replaceChildren(...(code ? [
     el('span', { id: 'status', role: 'status' }),
@@ -246,19 +282,22 @@ function render() {
     screen === 'title' ? [button('診断を開始する', startRanking, 'primary',
       THEMES.some((t) => !themeData[t.id]) || (firstMode === 'self' && !state.first))]
       : chosen ? [button(`${labelOf(chosen)}の話に進む`, () => startTheme(chosen), 'primary', !themeData[chosen])]
+      : mood === 'none' && personality.axes.length ? [button('性格判断を始める', startQuiz, 'primary')]
+      : screen === 'quizReading' ? [button('お客さん画面に結果を出す', () => goQuiz('profile'), 'primary')]
+      : screen === 'profile' ? [button('ヒントを出す', showHint, 'primary')]
       : screen === 'analyzing' ? [button('お客さん画面に答えを出す', reveal, 'primary')]
       : screen === 'result' && findAdvice(theme, state.answers, state.reading)
         ? [button('最後のアドバイスを出す', advise, 'primary')]
-      : ['result', 'advice'].includes(screen) || mood === 'end' ? [button('次のお客さんへ', reset, 'primary')] : []));
+      : ['result', 'advice', 'tip'].includes(screen) ? [button('次のお客さんへ', reset, 'primary')] : []));
   drawStatus();
 
-  const view = `${screen}/${state.themeId}/${state.concern}/${state.step}`;
+  const view = `${screen}/${state.themeId}/${state.concern}/${state.step}/${state.quiz?.answers.length}/${state.quiz?.shown.length}`;
   if (lastView && view !== lastView) {
     scrollTo(0, 0);
     $('app').querySelector('h1')?.focus({ preventScroll: true });
   }
   lastView = view;
-  setWave(screen === 'analyzing' ? WAVES.analyzing : WAVES.title, theme?.meta?.waveColor);
+  setWave(['analyzing', 'quizReading'].includes(screen) ? WAVES.analyzing : WAVES.title, theme?.meta?.waveColor);
 }
 
 function viewVolumeButton() {
@@ -372,13 +411,12 @@ function viewNumber() {
     el('p', { className: 'hint' }, opening.numbers.note));
 }
 
-/** 性格判断の長さを選ぶ。順位を出したあとに変えたときは、お客さん画面にも伝える */
+/** 性格判断の長さを選ぶ */
 const viewLengths = () => el('div', { className: 'modes' }, LENGTHS.map((length) =>
   pressable(`${length.label}（${length.total}問）`, quizLength === length, () => {
     quizLength = length;
     localStorage.setItem('uranai.quizLength', length.id);
     render();
-    if (state.screen === 'ranking') send();
   })));
 
 function pressable(text, pressed, onclick) {
@@ -397,7 +435,7 @@ const viewThemes = () => el('div', { className: 'themes' }, THEMES.map((t) => {
 
 /** 順位を出したあと。お客さんが画面で選んだ返事に合わせて、声のかけ方を出す */
 function viewRanking() {
-  const { mood, themeId, answered, counts, shown } = readReply(state.reply, state.order);
+  const { mood, themeId } = readReply(state.reply, state.order);
   const name = themeId && labelOf(themeId);
   const title = {
     hit: `1位の「${name}」で合っていました`,
@@ -405,32 +443,86 @@ function viewRanking() {
     asking: '違ったので、選んでもらっています',
     miss: `気になっているのは「${name}」でした`,
     none: '今は特に悩んでいないそうです',
-    wish: `視てみたいのは「${name}」でした`,
-    quiz: `性格判断に答えています（${quizLength.total}問中 ${answered}問）`,
-    profile: '性格判断の結果を見ています',
-    again: '「少し違う」と言われ、別のヒントを出しました',
-    fit: '「しっくりくる」と言われました',
-    end: '性格判断で終わりました',
   }[mood] ?? '画面に触れてもらうのを待っています';
-  const talk = opening.ranking?.[mood ?? 'touch'];
-  const profile = counts && personality.axes.length ? readProfile(counts) : null;
   return [
     el('p', { className: 'label' }, state.order.map((id, i) => el('span', {}, `${i + 1}位 ${labelOf(id)}`))),
     heading(title),
-    talk ? el('section', { className: 'script' },
-      el('h2', {}, '声のかけ方'), el('p', { className: 'say' }, talk.say),
-      talk.note ? el('p', { className: 'hint' }, talk.note) : null) : null,
+    viewTalk(mood ?? 'touch'),
     mood === 'none' && personality.axes.length ? viewLengths() : null,
-    profile ? el('section', { className: 'script' },
-      el('h2', {}, 'お客さんに出したヒント'),
-      shown.map((i) => [el('p', { className: 'say' }, profile[i].advice), el('p', { className: 'hint' }, profile[i].caution)]).flat(),
-      el('h2', {}, '見えてきた傾向'),
-      el('ul', {}, profile.map((axis) => el('li', {}, `${axis.label}：${axis.type}${axis.clear ? '（はっきり）' : '（やや）'}`))),
-      el('h2', {}, 'お客さんに出した性格の文'),
-      profile.map((axis) => el('p', {}, axis.text))) : null,
+    mood === 'none' && !personality.axes.length ? el('div', { className: 'notice', role: 'alert' },
+      el('p', {}, '性格判断を読み込めませんでした。もう一度読み込むか、下でテーマを選んで進めます。'),
+      button('もう一度読み込む', load, 'small')) : null,
     el('details', { className: 'direct' },
       el('summary', {}, 'お客さんが言葉で答えたとき'),
-      viewThemes()),
+      viewThemes(),
+      mood !== 'none' && personality.axes.length ? button('今は特に悩んでいない（性格判断へ）', startQuiz) : null),
+  ];
+}
+
+/** 場面ごとの声のかけ方 */
+function viewTalk(name, title = '声のかけ方') {
+  const talk = opening.ranking?.[name];
+  return talk ? el('section', { className: 'script' },
+    el('h2', {}, title), el('p', { className: 'say' }, talk.say),
+    talk.note ? el('p', { className: 'hint' }, talk.note) : null) : null;
+}
+
+/** 性格判断の質問。お客さん画面には質問も答えも出さず、波だけが動く */
+function viewQuiz() {
+  const { questions, answers } = state.quiz;
+  const step = answers.length;
+  const replies = opening.ranking?.quiz.replies ?? [];
+  const back_ = button('ひとつ戻る', () => goQuiz('quiz', { answers: answers.slice(0, -1) }), 'quiet');
+  if (step >= questions.length) {
+    return [heading('答えがそろいました'),
+      el('ul', { className: 'answers' }, questions.map((q, i) => el('li', {}, `${q.ask} ${q[answers[i]]}`))),
+      button('解析開始', () => goQuiz('quizReading'), 'primary'), back_];
+  }
+  const q = questions[step];
+  return [
+    el('p', { className: 'label' }, `性格判断　${questions.length}問中 ${step + 1}問目`),
+    step ? null : viewTalk('quiz'),
+    step && replies.length ? el('section', { className: 'script' },
+      el('h2', {}, '受け止めるひと言'), el('p', { className: 'say' }, replies[(step - 1) % replies.length])) : null,
+    el('section', { className: 'script' },
+      el('h2', {}, '聞き方'), heading(q.ask),
+      el('p', {}, `「${q.a}」と「${q.b}」なら、どちらが近いですか？`)),
+    el('div', { className: 'options' }, ['a', 'b'].map((side) => button(q[side], () => goQuiz('quiz', { answers: [...answers, side] })))),
+    step ? back_ : button('やめて最初に戻る', reset, 'quiet'),
+  ];
+}
+
+function viewProfile() {
+  const shown = state.screen === 'profile';
+  return [
+    el('p', { className: 'label' }, shown ? 'お客さん画面に出した結果' : 'これから出す結果'),
+    heading(PROFILE),
+    shown ? viewTalk('profile') : null,
+    el('section', { className: 'script' },
+      el('h2', {}, '性格の文'), readQuiz().map((axis) => el('p', { className: 'say' }, axis.text))),
+    viewTendencies(),
+  ];
+}
+
+const viewTendencies = () => el('section', { className: 'script' },
+  el('h2', {}, '見えてきた傾向'),
+  el('ul', {}, readQuiz().map((axis) => el('li', {}, `${axis.label}：${axis.type}${axis.clear ? '（はっきり）' : '（やや）'}`))));
+
+/** ヒントを出したあと。違うと言われたら一度だけ別のヒントを出し、ほかのテーマに進むか終わりにする */
+function viewHint() {
+  const { advice, caution } = currentHint();
+  const again = state.quiz.shown.length > 1;
+  return [
+    el('p', { className: 'label' }, 'お客さん画面に出したヒント'),
+    heading(HINTS[state.quiz.shown.length - 1]),
+    el('section', { className: 'script' },
+      el('h2', {}, '読み上げる文'), el('p', { className: 'say' }, advice), el('p', { className: 'say' }, caution)),
+    viewTalk(again ? 'again' : 'tip'),
+    again ? null : button('別のヒントを出す', showHint),
+    viewTalk('wish', '話が落ち着いたら'),
+    viewThemes(),
+    viewTalk('end', '締めのあいさつ'),
+    viewTendencies(),
   ];
 }
 
@@ -543,7 +635,7 @@ if (DATABASE_URL) {
   setInterval(drawStatus, 1000);
   // 途中の内容を送り直すにはテーマの中身が要るので、読み込みを待ってからつなぐ
   load().then(() => {
-    if (!['title', 'ranking'].includes(state.screen) && !themeData[state.themeId]) go(EMPTY);
+    if (needsTheme() && !themeData[state.themeId]) go(EMPTY);
     if (code) connect();
   });
 } else {

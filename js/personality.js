@@ -1,5 +1,5 @@
-// 性格判断。お客さん画面と手元の両方で使う。お客さんに見せる文だけを扱い、カンペは入れない。
-// 回答はお客さんの端末の中だけで数え、保存もしない。手元に伝えるのは、軸ごとの数と選んだ軸だけ。
+// 性格判断。手元の画面だけで使う。占い師が声で聞き、手元で選んだ回答から、性格の文とアドバイスを決める。
+// 回答は手元の端末の中だけで数える。お客さん画面に送るのは、できあがった文だけ。
 
 export const personality = { axes: [], perAxis: 0, theme: null };
 
@@ -10,7 +10,7 @@ export async function loadPersonality() {
     const response = await fetch('./data/personality.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     Object.assign(personality, await response.json());
-  } catch { /* 性格判断を出さず、テーマ選びに進む */ }
+  } catch { /* 性格判断を出さず、テーマを選んでもらう */ }
 }
 
 function shuffle(list) {
